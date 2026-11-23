@@ -1,0 +1,36 @@
+fix(youtube): pull inside the retention window; unstick the download queue
+
+Track: fix_youtube_pull_window_20261124 (Phases 1-2).  Owner report 2026-11-24 05:27: 58 videos in
+the queue after adding a subscription with seven-day retention, queue stuck on one video for days.
+
+Root causes measured on the live engine:
+1. YoutubeFeedPoller's selectNewEntries keeps the first N entries that are not already queued.  After
+   the 25 newest SMR uploads were queued, the next poll skipped them and took entries 26-50, then
+   51-75 - draining the channel's history (queue rows already cover 2022 videos).  There was no date
+   bound because yt-dlp's flat channel listing returns timestamp=null.
+2. downloadPending ordered by 'added' ascending, including FAILED rows whose retry was due.  77
+   failed rows - many belonging to deleted subscriptions (subscriptionId NULL) on the weekly retry
+   ladder - were attempted ahead of fresh episodes, so the head never moved.
+
+Fix:
+- yt-dlp now runs with --extractor-args youtubetab:approximate_date (verified live: SMR 134 listed
+  entries gained dates with 8 inside 7 days; RCP 7 of 125; RCP extraction 18.55 s).
+- YoutubeFeedPoller.poll filters candidates to publishedAt >= now - windowDays (default 7,
+  options.retentionDays override 1-365) before dedupe/cap, and exposes windowVideoIds,
+  outsideVideoIds, windowComplete, windowEntries, windowDays.  An undated listing (playlist) is held
+  to the newest 'cap' slice, so it cannot drain either.
+- pollAllSubscriptions passes pullWindowDays(options) and retires PENDING rows the poll proved
+  outside the window ('pull-window: published outside the retention window').
+- downloadPending retires orphaned queue rows (source SUBSCRIPTION, subscriptionId NULL,
+  PENDING/FAILED) and orders fresh PENDING newest-first ahead of due retries.
+- DELETE /api/youtube/subscriptions/:id retires that source's PENDING/FAILED rows before the FK
+  nulls them.
+- The SPA poll-now route passes the same window.
+
+Files: server/src/services/YoutubeFeedPoller.ts (+test), server/src/services/YoutubeAutomation.ts
+(+YoutubeAutomation.pullWindow.test.ts, +YoutubeAutomation.downloadQueue.test.ts),
+server/src/api/routes/youtubeRoutes.ts (+poll/manage route tests), measure/tracks.md and the new
+track folder.
+
+Evidence: 50/50 tests across the eight touched suites; npx tsc -p server/tsconfig.json --noEmit
+clean.  Live proof (engine reload, hourly poll retiring 58 -> in-window rows) is Phase 3.

@@ -1,0 +1,16 @@
+Task: close and archive the YouTube podcast poll fix track (fix_youtube_podcast_poll_20261123).
+
+Why: the owner-added RCP podcast subscription surfaced a bare 'Command failed: yt-dlp ...' in the
+SPA.  The poll itself was fixed in 7038755 (bounded --playlist-end extraction + shared
+podcastQueueCap on both poll paths); this commit closes the track.
+
+Evidence: engine reloaded 21:09 (health 200); the scheduled 21:20:32 poll logged
+'YouTube poll: 2 subscriptions, queued 30, failures 0'; YoutubeSubscription id 3 now has
+lastPolledAt=1795440016 and an empty lastError, with exactly 5 PENDING rows (keepLatest 3 + 2) and
+25 PENDING for the SMR channel.
+
+Files: measure/tracks.md (entry archived with the open download blocker named), track folder moved to
+measure/archive/fix_youtube_podcast_poll_20261123/, device-20261107/friction-ledger.jsonl (two
+entries: the poll incident fixed, and the googlevideo read-timeout starvation of downloads that keeps
+the 30 queued videos from filling - separate, older than today's poll bug, blocked on the Astrill
+tunnel/exit throughput).

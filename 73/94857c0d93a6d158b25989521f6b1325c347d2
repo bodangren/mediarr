@@ -1,0 +1,16 @@
+Task: close and archive fix_youtube_pull_window_20261124.
+
+Why: owner report 2026-11-24 - 58 videos queued after adding a subscription with seven-day
+retention, and the queue stuck on the same video for days.  Fixed in ab625e1 (pull window +
+trim + orphan retirement + download ordering) and e10c446 (trim also covers FAILED rows outside
+the window).
+
+Live evidence at archive time: engine reloaded while idle (health 200); poll retired 65 rows
+(RCP 4 + SMR 61) and PENDING fell 58 -> 1 with FAILED 77 -> 9 (only in-window retries); the 06:00
+download job retired 59 orphaned rows (error 'source-removed: subscription no longer exists') and
+attempted the newest two episodes first (row 1029 downloaded, row 1030 in flight).
+
+Files: measure/tracks.md (entry archived with the live numbers), track folder moved to
+measure/archive/fix_youtube_pull_window_20261124/, device-20261107/friction-ledger.jsonl (two
+entries: the back-catalogue pull fixed, and the frozen queue head fixed structurally with the slow
+Astrill tunnel named as the remaining external constraint).

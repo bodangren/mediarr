@@ -1,0 +1,30 @@
+fix(youtube): bound the subscription listing and apply the podcast cap to poll-now
+
+Task: Fix the YouTube podcast subscription poll (track fix_youtube_podcast_poll_20261123, Phases 1-2).
+
+Why: The owner added the RealClear Politics channel as a podcast subscription (keepLatest 3) on
+2026-11-23 20:40; its first poll at 20:43:14 failed with the raw engine error
+'Command failed: yt-dlp --cookies-from-browser chrome+gnomekeyring --js-runtimes node --flat-playlist
+--dump-single-json --no-warnings --ignore-errors https://www.youtube.com/@RealClearPoliticsYT'.
+YoutubeFeedPoller requested the unbounded channel listing; yt-dlp paginates all three channel tabs
+(Videos 40 / Live 5 / Shorts 40 at a 40-entry bound) before emitting one JSON document, and the live
+channel measured ~100-120 s against the poller's 120 s execFile timeout. The SPA poll-now route also
+dropped the podcast queue cap that the scheduled poller applies, so pressing it would have queued up
+to 25 videos instead of the newest keepLatest+2.
+
+What changed:
+- server/src/services/YoutubeFeedPoller.ts: pass '--playlist-end max(40, cap*3)' before
+  --flat-playlist, with the cap computed once (queueCap/perPollCap); flatten/filter/queue unchanged.
+- server/src/services/YoutubeAutomation.ts: extract podcastQueueCap(options) (podcast ? min(10,
+  keepLatest+2) : null) and use it in pollAllSubscriptions.
+- server/src/api/routes/youtubeRoutes.ts: POST /api/youtube/subscriptions/:id/poll passes
+  podcastQueueCap(row.options), so poll-now queues the same set as the scheduled poller.
+- server/src/services/YoutubeFeedPoller.test.ts: two Red tests for the listing bound (40 for queueCap
+  3, 75 for the default 25).
+- server/src/api/routes/youtubeRoutes.poll.test.ts: new route suite (podcast cap 5, plain channel
+  null, outcome recorded on the row).
+- measure/tracks.md + measure/tracks/fix_youtube_podcast_poll_20261123/{spec,plan}.md: new track.
+
+Evidence: unbounded live extraction ~100-120 s (timeout), bounded '--playlist-end 40' 15.2 s exit 0
+with 40/5/40 tab entries; touched suites 28/28 pass; npx tsc -p server/tsconfig.json --noEmit clean.
+Live re-poll of subscriptions 3 and 4 still pending the engine reload (Phase 3).

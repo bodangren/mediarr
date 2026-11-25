@@ -1,0 +1,9 @@
+measure(plan): close the YouTube format-extraction track.
+
+Phases 1-2 shipped in c8e008e (shared downloadFailureRetryAt + requeue of
+format rows parked by the old route policy; 24 YouTube suites / 133 tests,
+tsc clean). Phase 3 gate evidence: yt-dlp 2026.10.26 -> 2026.11.23 restored
+format extraction (storyboards-only before, 137+251 after; 2:53 full
+download), engine reloaded 20:49, and the first non-playing slots logged
+'requeued 2 parked format failure(s)' then 'attempted 2, downloaded 2,
+failed 0' with rows 1065/1066 now AVAILABLE. Track archived.

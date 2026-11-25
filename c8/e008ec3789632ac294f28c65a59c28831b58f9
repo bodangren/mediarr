@@ -1,0 +1,27 @@
+fix(youtube): one retry policy for format flakes, and requeue rows it parked
+
+Incident: 2026-11-25 20:14 every YouTube podcast download failed with
+'Requested format is not available' on the last of six client profiles.
+Measured: yt-dlp 2026.10.26 returned storyboards only for a public RCP
+episode (and for a video that had downloaded before) — format extraction
+was broken; yt-dlp -U to 2026.11.23 restored real formats and a full
+server-args download completed in 2:53.
+
+Code: downloadFailureRetryAt() is the one backoff policy (30 min for a
+format flake, the ladder otherwise) and both the scheduled worker and the
+manual download route use it. downloadPending also requeues FAILED rows
+that carry a format-flake error and a retryAt more than an hour ahead, so
+rows parked by the old route policy re-enter the queue after the extractor
+fix instead of waiting up to a week.
+
+Files: server/src/services/YoutubeAutomation.ts,
+server/src/services/YoutubeAutomation.retryPolicy.test.ts (new),
+server/src/services/YoutubeAutomation.downloadQueue.test.ts,
+server/src/api/routes/youtubeRoutes.ts,
+server/src/api/routes/youtubeRoutes.manage.test.ts,
+server/src/services/YoutubeAutomation.pollAll.test.ts (tsc typing fix),
+measure/tracks/fix_youtube_format_extraction_20261125/{spec,plan}.md,
+measure/tracks.md.
+
+Verification: 24 YouTube suites / 133 tests green; server tsc clean.
+Track: fix_youtube_format_extraction_20261125.

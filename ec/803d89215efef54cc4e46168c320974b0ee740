@@ -1,0 +1,9 @@
+measure(plan): close the engine-stall playback track.
+
+The TV could not open a YouTube stream (3x player error, 22:29Z) because the
+engine was saturated: five overlapping library-wide sweeps stalled the loop up
+to 31.1 s and /api/health answered in 7.48 s. Fixed in 5ab0bbce with
+HeavyJobGate single-flight for ten scheduled heavy jobs plus a 6-attempt
+exponential open-retry on the client. Live proof: four gate deferrals in twelve
+minutes and the same stream returned 206 in 7-78 ms during a sweep; APK
+1.3.96/154 installed. Track archived.

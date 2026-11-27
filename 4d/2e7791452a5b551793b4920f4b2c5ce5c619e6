@@ -1,0 +1,14 @@
+Task: operator-playbook reconciliation (import-and-organize pass, 2026-11-27 12:00 +08).
+
+State change: automation/skills/media-operator/SKILL.md now matches the verified
+surface (Transmission active and not masked; engine Torrent table 0 rows; SPA panel
+not drivable through the bridge; trackers mandatory on every magnet add; partial-pack
+per-file imports; pick verification via transmission-remote -i).
+
+Why: documented primary paths and the add procedure caused the exact friction recorded
+at 06:12/06:13 (4/4 picks DHT-only, 3 h dead fill) and two stale claims were being
+followed blindly. No daemon restart, no settings change, no engine edit, no DB write,
+no REST call, no deletes.
+
+Verify: bridge probe true with newTab:true; engine /api/health ok on :5174; next 03:00
+add must show Availability>0 and peers>0.

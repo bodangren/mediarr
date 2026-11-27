@@ -1,0 +1,9 @@
+TV Home Screen Redesign (track feature_tv_home_redesign_20260924), Phase 4 code (FR-10..FR-14).
+
+Makes external and embedded subtitles readable on the TV by configuring
+media_kit's Flutter SubtitleView (44 logical px, TextScaler.noScaling) instead
+of the libmpv knob; enlarges transport controls (56/96 px) and nudge text;
+stops playback on route exit with Stop/Back/dispose safety; maps remote media
+keys; and fixes the hero to the revised mockup (backdropUrl DTO drift,
+heroSeriesProvider, meta line, equal pills, four-card row). flutter analyze
+clean, 345 tests green (baseline 339).

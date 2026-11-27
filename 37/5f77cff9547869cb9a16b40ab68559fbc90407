@@ -1,0 +1,8 @@
+TV Home Screen Redesign (track feature_tv_home_redesign_20260924), Phases 3-4 device evidence.
+
+Records the Phase 3 fat-APK build/install (97.8 MB on 192.168.10.60:5555),
+the external Chinese subtitle frame (device-20260925/step-29-playback-5s.png,
+25a38bb3d02ee84f425d71ce6b67802f) and the Phase 4 frames that prove the
+FR-10..FR-14 fixes: p4-01-home-hero.png (c872db1122768a42df1a081fdf7e20ad),
+p4-02-cue-compare.png (f34e3e8f4c200cf3ff2b9063a9a712ea), plus the art-data
+finding (TMDB 401 -> no landscape backdrops) and the recorded tech-debt.

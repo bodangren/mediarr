@@ -1,0 +1,12 @@
+measure(plan): close the Hermes migration track.
+
+Nine phases complete; substrate (dsh-host, ledger/alerts plugin with 25 tests,
+watchdog, quarantine, browser bridge, operator playbooks with zero REST
+orchestration) plus migrated behaviours, retired old stack, and TV delivery.
+
+Closeout evidence: 572 receipts in the shortened clean week, 0 duplicate lines,
+every scheduled run receipted. 156 of 167 alerts were one fixed false positive
+(41786b90: per-task scheduler staleness); 11 were real. Rollback tested and
+does not pass: the Hermes runtime was deleted, the zombie gateway is now
+disabled, and the surviving snapshot/artefacts are documented as
+restore+reinstall. Two tech-debt rows and two lessons added.

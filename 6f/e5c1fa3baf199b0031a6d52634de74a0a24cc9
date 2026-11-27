@@ -1,0 +1,14 @@
+TV Home Screen Redesign (feature_tv_home_redesign_20260924): spurious resume-failure fix.
+
+Client-error triage 2026-11-27 21:28 (APK 154): 'resume seek did not take
+effect (enforceResume)' with target 162 s, actual 0, duration 0, mediaId null.
+Cause: the playback screen was disposed (resetForNewPlayback) while
+_enforceResume waited for the load signal; it kept seeking the dead player and
+then reported a failure that never happened.
+
+Fix: _enforceResume captures the play session's mediaId and returns silently
+once the session changes or the notifier is disposed (checked after the load
+wait, each seek, and after the 900 ms verification). New test disposes the
+session mid-wait and asserts no report. Playback suite 196/196, analyze clean.
+Shipped as APK 1.3.97 / 155 (published + installed on 192.168.10.60, HOME
+re-asserted).

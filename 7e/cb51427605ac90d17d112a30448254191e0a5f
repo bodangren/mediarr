@@ -1,0 +1,8 @@
+measure: archive the audio-only AVAILABLE fix (7bf155ee) and the repaired row.
+
+YoutubeVideo 1069 was AVAILABLE with an 18 MB audio-only mp4: downloadOne marked
+it AVAILABLE on ffmpeg's exit code alone, so the TV played a blank picture at
+~4.9 fps. 7bf155ee probes the transcode output and requires a video stream (fail
++ unlink otherwise). Row repaired by re-fetching the 720p H.264 source and
+transcoding with the pipeline profile: 213 MB / 892.0 s, h264 1280x720 + aac,
+stream 206 in 0.27 s.

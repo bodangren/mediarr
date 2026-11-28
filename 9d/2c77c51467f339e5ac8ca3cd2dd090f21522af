@@ -1,0 +1,5 @@
+measure: archive the request-missing-parts + similar-titles track.
+
+Live verification recorded: movie/series similar endpoints return real TMDB rows with
+library availability; request routes answer without state change; wiring gap 9231ac44
+and recommendations-first quality fix 31641c35 included. Plan archived with evidence.

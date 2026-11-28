@@ -1,0 +1,5 @@
+fix(api): wire the similar-titles service into the full dependency set too.
+
+The first wiring landed only in the slim branch, so the live engine answered 422
+'Similar-titles service is not configured'. Added to the full branch; verified
+live after the reload.

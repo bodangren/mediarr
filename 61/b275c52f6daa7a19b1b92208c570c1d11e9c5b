@@ -1,0 +1,13 @@
+feat(collections,series): request missing parts + TMDB similar titles.
+
+Owner request 2026-11-28: context menu to request a collection's missing parts,
+the same for series seasons, and a 'similar' list under movie/series details
+with availability and a request action. Server: CollectionService.requestMissingMovies
+(sync TMDB parts -> monitor -> hand each to the search worker), series season
+request routes (monitor season+episodes, then autoSearchSeries), SimilarTitlesService
++ GET /api/movies|series/:id/similar with library availability and TVDB->TMDB id
+resolution. SPA: RowActionMenu context menus (collection header + season rows),
+'Request missing seasons' header action, and 'More like this' grids with
+In library/Missing badges and Request movie / Search & add actions. Tests:
+collection request 2, season routes 3, similar service 3, collection page 9,
+similar section 3; server+app tsc and SPA build clean.

@@ -1,0 +1,6 @@
+feat(similar): prefer TMDB recommendations, then dedupe similar titles.
+
+TMDB /similar is weak for TV; /recommendations returned Justified, Dexter: New
+Blood, Mayans M.C. for Justified: City Primeval while /similar returned unrelated
+foreign shows. Merge recommendations first, append unknown similar rows, dedupe by
+TMDB id; verified live after reload.

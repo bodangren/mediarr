@@ -1,0 +1,8 @@
+measure: archive the subtitle-alignment CPU-starvation fix.
+
+Incident: the TV's library screens timed out 24 times (04:11Z) while subtitle-sync
+ran 14-15 min; ffsubsync was spawned at default priority with no thread caps, so
+OpenBLAS/numpy saturated every thread and the engine loop stalled 123.8 s then
+392.4 s. Fixed in 449b5fa: shared lowPriorityCommand (nice -n 19 ionice -c 3) plus
+OMP/OpenBLAS/MKL/NUMEXPR=1 for the aligner, TDD-pinned. Live: a real ffsubsync
+ran at nice 19 / 11.6% CPU, zero stall lines, health 2 ms during alignment.

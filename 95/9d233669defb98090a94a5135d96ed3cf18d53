@@ -1,0 +1,9 @@
+measure: archive the music-skip anti-indicator track.
+
+Owner request: track music skips as negative evidence. Delivered in d6bf8266:
+MusicTrack.skipCount/earlySkipCount/lastSkippedAt (migration 0021), applyMusicSkip
+as the exact complement of the 90% play rule, POST /api/music/tracks/:id/skip,
+skippedTracks/skippedArtists in the listening profile, skip reporting from the TV
+music player and the SPA preview, and anti-indicator rules + SQL in the weekly
+music-operator skill/prompt. Shipped APK 1.3.98/156; engine reloaded at 15:30:25
+with the route live and the profile fields present.

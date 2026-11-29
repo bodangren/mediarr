@@ -461,3 +461,17 @@ things I asked for."* Nothing was broken; the delivery target was wrong. For own
 Flutter TV client is the acceptance surface and the SPA is a management/back-office extra. A feature is not
 done until it is on the living-room device and installable (APK built, published, installed, launcher
 re-asserted). Write feature tracks with the TV screen in the acceptance criteria from the start.
+
+## Subtitles are operator work: diagnose, then acquire — never "configure a provider"
+
+Twice on 2026-11-29 I broke the owner's trust on subtitles: first by telling them to configure a
+subtitle provider (the provider APIs were removed **by owner decision** — subtitle acquisition is the
+zimuku browser SOP plus hand-built ASR+translate when zimuku has no pack), then by building a client
+"Search subtitles" button that called the dead provider automation and returned `200/0`, so pressing it
+produced no queue and no signal. The correct shape is: the client appends a durable request to
+`/config/subtitle-requests.jsonl`; the operator run reads pending requests first, and for an item that
+already has Chinese subtitles it **diagnoses before regenerating** — is the track registered, is the
+language code one the player auto-selects (`zho`/`chi`/`zh-hans`/`zh`), is the SRT structurally valid
+and inside the video duration, is it aligned? Only a genuinely broken/misaligned/misassigned sidecar is
+rebuilt (keeping `.orig.bak`). American Dad S1 looked "not loading" only because its valid sidecars
+carried `languageCode: "zh"` while the player accepted everything except plain `zh`.

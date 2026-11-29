@@ -122,6 +122,13 @@ abstract class MediaPlayer {
   /// watchdog that re-inits playback when the fallback happens mid-session.
   Future<String?> hardwareDecoder();
 
+  /// Force software (dav1d) or restore automatic hardware decoding.
+  ///
+  /// AV1/10-bit files can fail with libmpv "Could not open codec." when the TV's mediacodec lacks
+  /// the profile; software decoding is the fallback the owner needs instead of a dead playback
+  /// (client error 2026-11-29: adult media 20, AV1 720p, six failed opens).
+  Future<void> setHardwareDecoding(bool enabled);
+
   /// Register external subtitle files for picker and default-track selection.
   Future<void> attachExternalSubtitles(List<ExternalSubtitleSource> sources);
 
@@ -301,6 +308,18 @@ class MediaKitMediaPlayer implements MediaPlayer {
       return value?.toString();
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<void> setHardwareDecoding(bool enabled) async {
+    final platform = _player.platform;
+    if (platform == null) return;
+    try {
+      // ignore: avoid_dynamic_calls
+      await (platform as dynamic).setProperty('hwdec', enabled ? 'auto-safe' : 'no');
+    } catch (_) {
+      // The decoder switch must never take playback down; the retry path reports the real error.
     }
   }
 

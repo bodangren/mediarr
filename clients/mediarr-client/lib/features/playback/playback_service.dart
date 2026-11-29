@@ -262,6 +262,10 @@ class PlaybackService extends StateNotifier<PlaybackState> {
   /// The parameters of the in-flight play, kept so a failed open can retry.
   Map<String, dynamic>? _lastPlayRequest;
   int _openRetries = 0;
+
+  /// AV1 / unsupported-profile fallback: when libmpv reports "Could not open codec." the decoder
+  /// switch is moved to software (dav1d) once and the existing retry ladder reopens the stream.
+  bool _softwareDecodeFallback = false;
   Timer? _openRetryTimer;
 
   late final MediaPlayer _player;
@@ -387,6 +391,10 @@ class PlaybackService extends StateNotifier<PlaybackState> {
       // then seeking loses the seek, because mpv resets the position when the
       // file finishes loading (device-measured 2026-11-07: a 10:00 resume
       // restarted from the 0:00 opening card).
+      if (!_isRetryingOpen && _softwareDecodeFallback) {
+        _softwareDecodeFallback = false;
+        await _player.setHardwareDecoding(true);
+      }
       await _player.open(streamUrl, startAt: startPosition);
       await _subtitleRenderer.setFontSize(defaultSubtitleFontSize);
       await _player.attachExternalSubtitles(externalSubtitles);
@@ -634,6 +642,10 @@ class PlaybackService extends StateNotifier<PlaybackState> {
   void resetForNewPlayback() {
     _openRetryTimer?.cancel();
     _openRetries = 0;
+    if (_softwareDecodeFallback) {
+      _softwareDecodeFallback = false;
+      unawaited(_player.setHardwareDecoding(true));
+    }
     _progressReportTimer?.cancel();
     _overlayHideTimer?.cancel();
     _subtitleToastTimer?.cancel();
@@ -786,6 +798,10 @@ class PlaybackService extends StateNotifier<PlaybackState> {
         'duration': state.duration.inSeconds,
         'attempt': _openRetries,
       });
+      if (error.toLowerCase().contains('could not open codec') && !_softwareDecodeFallback) {
+        _softwareDecodeFallback = true;
+        unawaited(_player.setHardwareDecoding(false));
+      }
       _scheduleOpenRetry();
     });
 

@@ -146,4 +146,12 @@ class FakeMediaPlayer implements MediaPlayer {
 
   @override
   Future<String?> hardwareDecoder() async => hardwareDecoderValue;
+
+  /// Every `setHardwareDecoding` call, in order (false = software/dav1d).
+  final List<bool> hardwareDecodingSettings = [];
+
+  @override
+  Future<void> setHardwareDecoding(bool enabled) async {
+    hardwareDecodingSettings.add(enabled);
+  }
 }

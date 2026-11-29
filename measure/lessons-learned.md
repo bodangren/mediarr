@@ -451,3 +451,13 @@ Hours after the S4/S6 contamination lesson above was written, the 12:00 import p
 `automation/scripts/verify-zho-sidecars.py` is that gate. It takes `--season-dir` and optionally `--pack-dir`, and fails on: a title-card season label that disagrees with the folder (`行尸走肉 第十季第五集` in Season 7), a last cue past the ffprobe runtime, fewer than 400 CJK characters, or Chinese-token overlap under 98 % against the matching pack file. The media-operator skill makes it a precondition of the receipt, so "done" now means the verifier passed, not that files exist. Negative controls on the actual 2026-11-28 bad files: the S7E01 S10-dialogue sidecar failed on runtime (50:01 on a 46:04 episode) and the S7E05 one failed on both runtime and the `第十季` card.
 
 Also worth keeping: a library-wide cross-episode text-signature audit (first 80 CJK lines of every `SxxExx.zho.srt`) is cheap (2,497 files, seconds) and isolated the four bad S5 files even though their filenames were correct. The one remaining hit is `Archer S06E06` (its sidecar carries S06E01's dialogue; embedded-English overlap 0.006 vs 0.423 for E01) — pre-existing from 2026-10-01, not from this leak; flagged for the nightly subtitle pass.
+
+## The TV client is the delivery surface
+
+On 2026-11-28 the owner asked for collection/season "request" actions and TMDB "similar" lists. They were
+built, tested and reported as delivered — in the React SPA. On 2026-11-29 the owner answered: *"The TV
+client is the only interface I use. You gave me 'search subtitles' but you didn't give me any of the other
+things I asked for."* Nothing was broken; the delivery target was wrong. For owner-facing features, the
+Flutter TV client is the acceptance surface and the SPA is a management/back-office extra. A feature is not
+done until it is on the living-room device and installable (APK built, published, installed, launcher
+re-asserted). Write feature tracks with the TV screen in the acceptance criteria from the start.

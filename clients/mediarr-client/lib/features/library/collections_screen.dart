@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mediarr_client/shared/services/api_config.dart';
@@ -219,6 +221,39 @@ class _CollectionsEmptyState extends StatelessWidget {
 }
 
 /// The movies of one collection. Select opens the movie detail screen.
+/// Owner request 2026-11-28: request the missing parts of this collection from the TV. The server
+/// syncs the TMDB parts, monitors the ones without files and hands each to the search worker.
+Future<void> _requestCollectionMissing(
+  BuildContext context,
+  WidgetRef ref,
+  MediaCollection collection,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.showSnackBar(
+    const SnackBar(content: Text('Requesting missing movies…')),
+  );
+  try {
+    final result = await ref
+        .read(apiClientProvider.notifier)
+        .requestCollectionMissing(collection.id);
+    final missing = (result['missing'] as num?)?.toInt() ?? 0;
+    final searched = (result['searched'] as num?)?.toInt() ?? 0;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          missing == 0
+              ? 'Collection is complete'
+              : 'Requested $missing movie(s), $searched search(es) queued',
+        ),
+      ),
+    );
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Request failed')),
+    );
+  }
+}
+
 class CollectionDetailScreen extends ConsumerWidget {
   const CollectionDetailScreen({super.key, required this.collection});
 
@@ -251,6 +286,30 @@ class CollectionDetailScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  FocusableAction(
+                    variant: FocusableActionVariant.button,
+                    borderRadius: 8,
+                    onSelect: () => unawaited(
+                      _requestCollectionMissing(context, ref, collection),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: MediarrColors.accentPrimary,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'Request missing',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   FocusableAction(
                     // Entry focus belongs to the first movie tile, not here.
                     variant: FocusableActionVariant.button,

@@ -14,6 +14,7 @@ import '../../shared/widgets/media_detail/action_bar.dart';
 import '../../shared/widgets/media_detail/file_info_card.dart';
 import '../../shared/widgets/media_detail/media_hero.dart';
 import '../../shared/widgets/media_detail/metadata_section.dart';
+import '../../shared/widgets/similar_titles_row.dart';
 import '../../shared/widgets/subtitle_badge.dart';
 import '../playback/playback_navigation.dart';
 import 'subtitle_search_sheet.dart';
@@ -307,6 +308,24 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 posterUrl: movie.posterUrl,
                 title: movie.title,
                 subtitle: movie.year?.toString(),
+              ),
+              SimilarTitlesRow(
+                series: false,
+                id: movie.id,
+                heading: 'More like this',
+                onOpenLibraryTitle: (item) async {
+                  final libraryId = item.libraryId;
+                  if (libraryId == null) return;
+                  final full = await ref
+                      .read(apiClientProvider.notifier)
+                      .getMovie(libraryId);
+                  if (full == null || !context.mounted) return;
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => MovieDetailScreen(movie: full),
+                    ),
+                  );
+                },
               ),
               if (movie.effectiveHasFile)
                 Padding(

@@ -16,6 +16,7 @@ import '../../shared/widgets/media_detail/episode_list.dart';
 import '../../shared/widgets/media_detail/file_info_card.dart';
 import '../../shared/widgets/media_detail/media_hero.dart';
 import '../../shared/widgets/media_detail/metadata_section.dart';
+import '../../shared/widgets/similar_titles_row.dart';
 import '../playback/playback_navigation.dart';
 import '../playback/playback_queue.dart';
 import 'series_next_up.dart';
@@ -223,8 +224,64 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
           label: 'Search subtitles',
           onSelected: () => _searchSeasonSubtitles(season.seasonNumber),
         ),
+        TvContextAction(
+          label: 'Request missing episodes',
+          onSelected: () => _requestSeason(season.seasonNumber),
+        ),
       ],
     );
+  }
+
+  /// Owner request 2026-11-28: request the missing parts of a season — monitor it and hand the
+  /// series to the search worker (same contract as the SPA season menu).
+  Future<void> _requestSeason(int seasonNumber) async {
+    final seriesId = _detail?.id ?? widget.series.id;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Requesting season $seasonNumber…')),
+    );
+    try {
+      final result = await ref
+          .read(apiClientProvider.notifier)
+          .requestSeason(seriesId, seasonNumber);
+      final episodes = (result['episodesMonitored'] as num?)?.toInt() ?? 0;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Season $seasonNumber requested — $episodes episode(s) monitored',
+          ),
+        ),
+      );
+      await _loadDetail();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Request failed')),
+      );
+    }
+  }
+
+  Future<void> _requestMissingSeasons() async {
+    final seriesId = _detail?.id ?? widget.series.id;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Requesting missing seasons…')),
+    );
+    try {
+      final result = await ref
+          .read(apiClientProvider.notifier)
+          .requestMissingSeasons(seriesId);
+      final episodes = (result['episodesMonitored'] as num?)?.toInt() ?? 0;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Requested every season — $episodes episode(s) monitored'),
+        ),
+      );
+      await _loadDetail();
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Request failed')),
+      );
+    }
   }
 
   /// Owner request 2026-11-29: subtitle search for one season / one episode from the context menu.
@@ -522,6 +579,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
               onSelected: () => unawaited(_searchMissingEpisodes()),
             ),
             ManageMenuAction(
+              label: 'Request missing seasons',
+              icon: Icons.playlist_add_check,
+              onSelected: () => unawaited(_requestMissingSeasons()),
+            ),
+            ManageMenuAction(
               label: 'Delete series',
               icon: Icons.delete,
               isDestructive: true,
@@ -748,6 +810,24 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                       ),
                       child: FileInfoCard(sizeBytes: series.sizeOnDisk),
                     ),
+                  SimilarTitlesRow(
+                    series: true,
+                    id: series.id,
+                    heading: 'More like this',
+                    onOpenLibraryTitle: (item) async {
+                      final libraryId = item.libraryId;
+                      if (libraryId == null) return;
+                      final full = await ref
+                          .read(apiClientProvider.notifier)
+                          .getSeriesById(libraryId);
+                      if (full == null || !context.mounted) return;
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SeriesDetailScreen(series: full),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

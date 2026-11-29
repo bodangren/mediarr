@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/collection.dart';
+import '../models/similar_title.dart';
+import 'library_request_paths.dart';
 import '../models/adult_item.dart';
 import '../models/music.dart';
 import '../models/youtube_video.dart';
@@ -1357,6 +1359,50 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
       body['downloadClientId'] = downloadClientId;
     }
     await _dio.post('/api/releases/grab', data: body);
+  }
+
+  /// Owner request 2026-11-28: request the missing parts of a collection from the TV. The server
+  /// syncs the TMDB parts, monitors the missing ones and hands them to the search worker.
+  Future<Map<String, dynamic>> requestCollectionMissing(int collectionId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      collectionRequestPath(collectionId),
+      options: Options(extra: {'silentError': true}),
+    );
+    return (response.data == null ? null : _unwrap(response.data)) as Map<String, dynamic>? ??
+        const {};
+  }
+
+  /// Request the missing parts of one series season (monitor + search hand-off).
+  Future<Map<String, dynamic>> requestSeason(int seriesId, int seasonNumber) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      seasonRequestPath(seriesId, seasonNumber),
+      options: Options(extra: {'silentError': true}),
+    );
+    return (response.data == null ? null : _unwrap(response.data)) as Map<String, dynamic>? ??
+        const {};
+  }
+
+  /// Request every season's missing episodes at once.
+  Future<Map<String, dynamic>> requestMissingSeasons(int seriesId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      missingSeasonsRequestPath(seriesId),
+      options: Options(extra: {'silentError': true}),
+    );
+    return (response.data == null ? null : _unwrap(response.data)) as Map<String, dynamic>? ??
+        const {};
+  }
+
+  /// TMDB "similar" titles with library availability (also available: series variant).
+  Future<List<SimilarTitle>> getSimilarTitles({required bool series, required int id}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      similarTitlesPath(series: series, id: id),
+    );
+    if (response.data == null) return const [];
+    final data = _unwrap(response.data);
+    final items = (data as Map<String, dynamic>)['items'] as List<dynamic>? ?? const [];
+    return items
+        .map((item) => SimilarTitle.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 
   /// Add a movie to the library.

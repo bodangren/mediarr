@@ -433,8 +433,34 @@ class _SeriesScreenState extends ConsumerState<SeriesScreen> {
           label: 'Search subtitles (all episodes)',
           onSelected: () => _searchSeriesSubtitles(series),
         ),
+        TvContextAction(
+          label: 'Request missing seasons',
+          onSelected: () => _requestMissingSeasons(series),
+        ),
       ],
     );
+  }
+
+  /// Owner request 2026-11-28: request every season's missing episodes for this series.
+  Future<void> _requestMissingSeasons(Series series) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Requesting missing seasons of ${series.title}…')),
+    );
+    try {
+      final result = await ref
+          .read(apiClientProvider.notifier)
+          .requestMissingSeasons(series.id);
+      final episodes = (result['episodesMonitored'] as num?)?.toInt() ?? 0;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Requested — $episodes episode(s) monitored')),
+      );
+      ref.invalidate(seriesListProvider);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Request failed')),
+      );
+    }
   }
 
   /// Owner request 2026-11-29: subtitle search for the whole series from the context menu.

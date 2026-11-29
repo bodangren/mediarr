@@ -1,0 +1,1 @@
+feat(schedules): right-click context menus for collections and seasons.\n\nAdds the ContextMenu primitive and right-click menus on collection cards and\nseason rows on top of the existing click-⋯ action menus. Collection suites\n50/50; SPA rebuilt.

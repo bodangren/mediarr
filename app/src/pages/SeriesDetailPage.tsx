@@ -8,6 +8,7 @@ import { SeriesInteractiveSearchModal, type SearchLevel } from '@/components/ser
 import { useToast } from '@/components/providers/ToastProvider';
 import { ManageActionBar } from '@/components/ManageActionBar';
 import { RowActionMenu, RowActionMenuItem } from '@/components/ui/row-action-menu';
+import { ContextMenu, ContextMenuItem, type ContextMenuState } from '@/components/ui/context-menu';
 import { SimilarTitlesSection } from '@/components/media/SimilarTitlesSection';
 import type { SimilarTitle } from '@/lib/api/similarTitles';
 import {
@@ -111,6 +112,7 @@ export function SeriesDetailPage() {
   const api = useMemo(() => getApiClients(), []);
   const manageApi = useMemo(() => createMediaManageApi(api.httpClient), [api]);
   const params = useParams();
+  const [seasonMenu, setSeasonMenu] = useState<(ContextMenuState & { seasonNumber: number }) | null>(null);
   const [similarTitles, setSimilarTitles] = useState<SimilarTitle[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
@@ -851,8 +853,14 @@ export function SeriesDetailPage() {
             </div>
             {series.seasons.map(season => (
               <div key={season.seasonNumber} className="border-b border-border-subtle last:border-b-0">
-                {/* Season row */}
-                <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                {/* Season row — right-click opens the request menu (owner request 2026-11-28). */}
+                <div
+                  className="flex flex-wrap items-center gap-3 px-4 py-3"
+                  onContextMenu={event => {
+                    event.preventDefault();
+                    setSeasonMenu({ x: event.clientX, y: event.clientY, seasonNumber: season.seasonNumber });
+                  }}
+                >
                   <button
                     type="button"
                     aria-label={`Expand Season ${season.seasonNumber}`}
@@ -1036,6 +1044,26 @@ export function SeriesDetailPage() {
         />
       ) : null}
 
+
+          {seasonMenu ? (
+            <ContextMenu
+              label={`Season ${seasonMenu.seasonNumber} actions`}
+              state={seasonMenu}
+              onClose={() => setSeasonMenu(null)}
+            >
+              <ContextMenuItem
+                variant="primary"
+                onSelect={() => { const n = seasonMenu.seasonNumber; setSeasonMenu(null); void handleRequestSeason(n); }}
+              >
+                Request missing episodes
+              </ContextMenuItem>
+              <ContextMenuItem
+                onSelect={() => { const n = seasonMenu.seasonNumber; setSeasonMenu(null); setSearchModal({ level: 'season', season: n }); }}
+              >
+                Search releases…
+              </ContextMenuItem>
+            </ContextMenu>
+          ) : null}
           <SimilarTitlesSection
             heading="More like this"
             items={similarTitles}

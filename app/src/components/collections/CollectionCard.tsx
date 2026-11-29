@@ -1,5 +1,7 @@
 
+import { useState } from 'react';
 import { Icon } from '@/components/primitives/Icon';
+import { ContextMenu, ContextMenuItem, type ContextMenuState } from '@/components/ui/context-menu';
 import { ProgressBar } from '@/components/ui/progress-bar-compat';
 import type { MovieCollection } from '@/types/collection';
 
@@ -20,6 +22,8 @@ export function CollectionCard({
   onDelete,
   onNavigate,
 }: CollectionCardProps) {
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+
   const progress = collection.movieCount > 0
     ? (collection.moviesInLibrary / collection.movieCount) * 100
     : 0;
@@ -27,7 +31,13 @@ export function CollectionCard({
   const posterUrl = collection.posterUrl ?? '/images/placeholder-poster.png';
 
   return (
-    <article className="group flex flex-col gap-3 overflow-hidden rounded-md border border-border-subtle bg-surface-1 transition-all hover:shadow-elevation-2">
+    <article
+      className="group flex flex-col gap-3 overflow-hidden rounded-md border border-border-subtle bg-surface-1 transition-all hover:shadow-elevation-2"
+      onContextMenu={event => {
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
       {/* Poster Section */}
       <div className="relative aspect-[2/3] overflow-hidden bg-surface-2">
         <img
@@ -114,6 +124,29 @@ export function CollectionCard({
           />
         </div>
       </div>
+
+    {menu ? (
+      <ContextMenu label={`${collection.name} actions`} state={menu} onClose={() => setMenu(null)}>
+        <ContextMenuItem
+          variant="primary"
+          onSelect={() => { setMenu(null); onSearch(collection.id); }}
+        >
+          Request missing parts
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => { setMenu(null); onNavigate?.(collection.id); }}>
+          Open collection
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => { setMenu(null); onToggleMonitored(collection.id, !collection.monitored); }}>
+          {collection.monitored ? 'Stop monitoring' : 'Monitor collection'}
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => { setMenu(null); onEdit(collection); }}>
+          Edit
+        </ContextMenuItem>
+        <ContextMenuItem variant="danger" onSelect={() => { setMenu(null); onDelete(collection.id); }}>
+          Delete
+        </ContextMenuItem>
+      </ContextMenu>
+    ) : null}
     </article>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { CollectionCard } from './CollectionCard';
@@ -280,5 +280,29 @@ describe('CollectionCard', () => {
     await user.click(title);
 
     expect(mockOnNavigate).toHaveBeenCalledWith(1);
+  });
+
+  it('offers Request missing parts from the right-click context menu', async () => {
+    render(
+      <CollectionCard
+        collection={mockCollection}
+        onToggleMonitored={mockOnToggleMonitored}
+        onSearch={mockOnSearch}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+        onNavigate={mockOnNavigate}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByRole('article'));
+
+    const menu = screen.getByRole('menu', { name: /The Avengers Collection actions/ });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Request missing parts' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Open collection' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Request missing parts' }));
+    expect(mockOnSearch).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

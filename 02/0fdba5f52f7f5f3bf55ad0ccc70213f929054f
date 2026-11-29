@@ -1,0 +1,1 @@
+fix(playback): fall back to software decoding when a codec cannot open.\n\nAV1 adult media 20 failed 6 opens with 'Could not open codec.'; player now switches\nmpv to hwdec=no (dav1d) once and retries, restoring auto-safe on a fresh play.\nTests 2/2 new, playback suite 198/198. APK 160 installed.

@@ -631,17 +631,17 @@ export class LibraryScanService {
     // on 2026-11-21 named `job 'subtitle-sidecar-register'` at 2261/1461/2037 ms while the
     // per-row loop was already yielding. 400-id chunks keep each statement small and let
     // the loop breathe between them.
-    const tracksByVariant = new Map<number, Array<{ id: number; filePath: string | null }>>();
+    const tracksByVariant = new Map<number, Array<{ id: number; filePath: string | null; languageCode: string | null }>>();
     const CHUNK = 400;
     for (let start = 0; start < ids.length; start += CHUNK) {
       const slice = ids.slice(start, start + CHUNK);
       const trackRows = await (this.prisma as any).variantSubtitleTrack.findMany({
         where: { variantId: { in: slice }, source: 'EXTERNAL' },
-        select: { id: true, variantId: true, filePath: true },
-      }) as Array<{ id: number; variantId: number; filePath: string | null }>;
+        select: { id: true, variantId: true, filePath: true, languageCode: true },
+      }) as Array<{ id: number; variantId: number; filePath: string | null; languageCode: string | null }>;
       for (const track of trackRows) {
         const bucket = tracksByVariant.get(Number(track.variantId)) ?? [];
-        bucket.push({ id: Number(track.id), filePath: track.filePath });
+        bucket.push({ id: Number(track.id), filePath: track.filePath, languageCode: track.languageCode });
         tracksByVariant.set(Number(track.variantId), bucket);
       }
       await new Promise((resolve) => setImmediate(resolve));
@@ -684,11 +684,31 @@ export class LibraryScanService {
       });
 
       const existing = tracksByVariant.get(variantId) ?? [];
-      const existingPaths = new Set(existing.map((track) => track.filePath).filter((value): value is string => Boolean(value)));
+      const existingByPath = new Map(
+        existing
+          .filter((track): track is { id: number; filePath: string; languageCode: string | null } => Boolean(track.filePath))
+          .map((track) => [track.filePath, track] as const),
+      );
 
       for (const entry of sidecars) {
         const fullPath = path.join(directory, entry);
-        if (existingPaths.has(fullPath)) continue;
+        const recorded = existingByPath.get(fullPath);
+        if (recorded) {
+          // Heal older rows whose language code disagrees with the filename (e.g. `zh` on a
+          // `.zho.srt` sidecar, which the TV player would never auto-select).
+          const parsed = this.parseSidecarSubtitleName(videoBaseName, entry);
+          if (parsed.languageCode && recorded.languageCode !== parsed.languageCode) {
+            try {
+              await (this.prisma as any).variantSubtitleTrack.update({
+                where: { id: recorded.id },
+                data: { languageCode: parsed.languageCode },
+              });
+            } catch {
+              // A failed repair must not abort the sweep.
+            }
+          }
+          continue;
+        }
         try {
           const stats = await fs.stat(fullPath);
           const { languageCode, isForced, isHi } = this.parseSidecarSubtitleName(videoBaseName, entry);

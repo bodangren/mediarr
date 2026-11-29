@@ -1,0 +1,1 @@
+fix(subtitles): reconcile sidecar language codes in the 10-minute sweep.\n\nVerified live on American Dad S1: 7 rows zh -> zho, manifest reports zho.

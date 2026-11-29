@@ -1,0 +1,1 @@
+feat(tv): request missing parts + similar titles on the living-room client.\n\nOwner direction: the TV is the only interface used. Adds the collection\n'Request missing' action, series/season request menus, and the SimilarTitlesRow\non movie/series detail; Flutter client methods with pure endpoint-path tests.\nAPK 1.4.0 / 158 installed; full suite 630/630.

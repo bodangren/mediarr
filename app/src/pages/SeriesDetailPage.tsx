@@ -113,6 +113,7 @@ export function SeriesDetailPage() {
   const manageApi = useMemo(() => createMediaManageApi(api.httpClient), [api]);
   const params = useParams();
   const [seasonMenu, setSeasonMenu] = useState<(ContextMenuState & { seasonNumber: number }) | null>(null);
+  const [episodeMenu, setEpisodeMenu] = useState<(ContextMenuState & { episodeId: number; episodeNumber: number }) | null>(null);
   const [similarTitles, setSimilarTitles] = useState<SimilarTitle[]>([]);
   const [similarLoading, setSimilarLoading] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
@@ -473,6 +474,32 @@ export function SeriesDetailPage() {
       pushToast({ title: 'Error', variant: 'error', message: `Subtitle search for Season ${seasonNumber} failed` });
     } finally {
       setSearchingSubtitlesSeason(null);
+    }
+  };
+
+  /** Owner request 2026-11-29: subtitle search context menus for a single episode and a whole series. */
+  const handleSearchEpisodeSubtitles = async (episodeId: number, episodeNumber: number) => {
+    try {
+      const result = await api.subtitleApi.searchEpisodeSubtitles(episodeId);
+      pushToast({
+        title: 'Subtitles searched',
+        variant: 'success',
+        message: `S${String(series?.seasons.find(season => season.episodes.some(ep => ep.id === episodeId))?.seasonNumber ?? 0).padStart(2, '0')}E${String(episodeNumber).padStart(2, '0')}: ${result.message}`,
+      });
+      await loadSeriesSubtitleSummaries(series!.id);
+    } catch {
+      pushToast({ title: 'Error', variant: 'error', message: 'Episode subtitle search failed' });
+    }
+  };
+
+  const handleSearchSeriesSubtitles = async () => {
+    if (!series) return;
+    try {
+      const result = await api.subtitleApi.searchSeriesSubtitles(series.id);
+      pushToast({ title: 'Subtitles searched', variant: 'success', message: result.message });
+      await loadSeriesSubtitleSummaries(series.id);
+    } catch {
+      pushToast({ title: 'Error', variant: 'error', message: 'Series subtitle search failed' });
     }
   };
 
@@ -843,13 +870,23 @@ export function SeriesDetailPage() {
           <section className="rounded-md border border-border-subtle bg-surface-1">
             <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2">
               <span className="text-sm font-semibold text-text-primary">Seasons</span>
-              <button
-                type="button"
-                className="rounded-sm border border-border-subtle px-2 py-1 text-xs text-text-secondary hover:bg-surface-2"
-                onClick={() => { void handleRequestMissingSeasons(); }}
-              >
-                Request missing seasons
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="rounded-sm border border-border-subtle px-2 py-1 text-xs text-text-secondary hover:bg-surface-2"
+                  onClick={() => { void handleRequestMissingSeasons(); }}
+                >
+                  Request missing seasons
+                </button>
+                <RowActionMenu label="Series actions">
+                  <RowActionMenuItem onSelect={() => { void handleSearchSeriesSubtitles(); }}>
+                    Search subtitles (all episodes)
+                  </RowActionMenuItem>
+                  <RowActionMenuItem onSelect={() => { void handleRequestMissingSeasons(); }}>
+                    Request missing seasons
+                  </RowActionMenuItem>
+                </RowActionMenu>
+              </div>
             </div>
             {series.seasons.map(season => (
               <div key={season.seasonNumber} className="border-b border-border-subtle last:border-b-0">
@@ -900,6 +937,9 @@ export function SeriesDetailPage() {
                     >
                       Request missing episodes
                     </RowActionMenuItem>
+                    <RowActionMenuItem onSelect={() => { void handleSearchSeasonSubtitles(season.seasonNumber); }}>
+                      Search subtitles
+                    </RowActionMenuItem>
                   </RowActionMenu>
                   <button
                     type="button"
@@ -928,7 +968,19 @@ export function SeriesDetailPage() {
                       const episodeSummary = episodeSubtitleSummaries[ep.id];
 
                       return (
-                        <li key={ep.id} className="flex flex-wrap items-center gap-3 px-6 py-2 text-sm">
+                        <li
+                          key={ep.id}
+                          className="flex flex-wrap items-center gap-3 px-6 py-2 text-sm"
+                          onContextMenu={event => {
+                            event.preventDefault();
+                            setEpisodeMenu({
+                              x: event.clientX,
+                              y: event.clientY,
+                              episodeId: ep.id,
+                              episodeNumber: ep.episodeNumber,
+                            });
+                          }}
+                        >
                           <span className="w-16 flex-shrink-0 text-xs text-text-secondary font-mono">
                             S{String(ep.seasonNumber).padStart(2, '0')}E{String(ep.episodeNumber).padStart(2, '0')}
                           </span>
@@ -1045,6 +1097,24 @@ export function SeriesDetailPage() {
       ) : null}
 
 
+          {episodeMenu ? (
+            <ContextMenu
+              label={`Episode ${episodeMenu.episodeNumber} actions`}
+              state={episodeMenu}
+              onClose={() => setEpisodeMenu(null)}
+            >
+              <ContextMenuItem
+                variant="primary"
+                onSelect={() => {
+                  const { episodeId, episodeNumber } = episodeMenu;
+                  setEpisodeMenu(null);
+                  void handleSearchEpisodeSubtitles(episodeId, episodeNumber);
+                }}
+              >
+                Search subtitles
+              </ContextMenuItem>
+            </ContextMenu>
+          ) : null}
           {seasonMenu ? (
             <ContextMenu
               label={`Season ${seasonMenu.seasonNumber} actions`}
@@ -1056,6 +1126,11 @@ export function SeriesDetailPage() {
                 onSelect={() => { const n = seasonMenu.seasonNumber; setSeasonMenu(null); void handleRequestSeason(n); }}
               >
                 Request missing episodes
+              </ContextMenuItem>
+              <ContextMenuItem
+                onSelect={() => { const n = seasonMenu.seasonNumber; setSeasonMenu(null); void handleSearchSeasonSubtitles(n); }}
+              >
+                Search subtitles
               </ContextMenuItem>
               <ContextMenuItem
                 onSelect={() => { const n = seasonMenu.seasonNumber; setSeasonMenu(null); setSearchModal({ level: 'season', season: n }); }}

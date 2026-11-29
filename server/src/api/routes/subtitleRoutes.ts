@@ -2,7 +2,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { inArray } from 'drizzle-orm';
-import { ValidationError } from '../../errors/domainErrors';
+import { ValidationError, NotFoundError } from '../../errors/domainErrors';
 import type { DatabaseClient } from '../../db/drizzleClient';
 import * as schema from '../../db/schema';
 import {
@@ -1487,6 +1487,61 @@ export function registerSubtitleRoutes(
       message: 'Movie subtitle search completed',
       episodesSearched: stats.variantsScanned,
       subtitlesDownloaded: stats.downloaded,
+    });
+  });
+
+  /**
+   * Owner request 2026-11-29: "Search subtitles" context menu on episodes. The series/season routes
+   * iterate episodes; this is the single-episode surface used by the episode context menu.
+   */
+  app.post('/api/subtitles/episode/:episodeId/search', async (request, reply) => {
+    if (!deps.subtitleAutomationService?.onEpisodeImported) {
+      throw new ValidationError('Subtitle automation service is not configured');
+    }
+    const episodeId = parseIdParam((request.params as { episodeId?: string }).episodeId ?? '', 'episode');
+    const episode = await (deps.prisma as any).episode?.findUnique({ where: { id: episodeId }, select: { id: true } });
+    if (!episode) {
+      throw new NotFoundError(`Episode ${episodeId} not found`);
+    }
+    const stats = await deps.subtitleAutomationService.onEpisodeImported(episodeId);
+    return sendSuccess(reply, {
+      success: true,
+      message: 'Episode subtitle search completed',
+      episodesSearched: 1,
+      subtitlesDownloaded: stats.downloaded,
+    });
+  });
+
+  /**
+   * Owner request 2026-11-29: "Search subtitles" context menu on collections — run the movie
+   * automation for every movie in the collection that actually has a file.
+   */
+  app.post('/api/subtitles/collection/:collectionId/search', async (request, reply) => {
+    if (!deps.subtitleAutomationService?.onMovieImported) {
+      throw new ValidationError('Subtitle automation service is not configured');
+    }
+    const collectionId = parseIdParam((request.params as { collectionId?: string }).collectionId ?? '', 'collection');
+    const prisma = deps.prisma as any;
+    const collection = await prisma.collection?.findUnique({ where: { id: collectionId }, select: { id: true } });
+    if (!collection) {
+      throw new NotFoundError(`Collection ${collectionId} not found`);
+    }
+    const movies = await prisma.movie?.findMany({
+      where: { collectionId, fileVariants: { some: {} } },
+      select: { id: true },
+    }) as Array<{ id: number }> | undefined;
+    let moviesSearched = 0;
+    let subtitlesDownloaded = 0;
+    for (const movie of movies ?? []) {
+      const stats = await deps.subtitleAutomationService.onMovieImported(movie.id);
+      moviesSearched += 1;
+      subtitlesDownloaded += stats.downloaded;
+    }
+    return sendSuccess(reply, {
+      success: true,
+      message: `Collection subtitle search completed (${moviesSearched} movie(s))`,
+      moviesSearched,
+      subtitlesDownloaded,
     });
   });
 

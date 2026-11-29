@@ -5,6 +5,7 @@ import { MovieInteractiveSearchModal } from '@/components/movie/MovieInteractive
 import { ImportWizard } from '@/components/import/ImportWizard';
 import { MovieOverviewView } from '@/components/views';
 import { getApiClients } from '@/lib/api/client';
+import { useToast } from '@/components/providers/ToastProvider';
 import type { MovieListItem as MovieViewItem } from '@/types/movie';
 import { metadataToAddMediaInput, type MetadataSearchResult } from '@/lib/api/mediaApi';
 
@@ -15,6 +16,7 @@ interface UnknownMovieGroup {
 
 export function MoviesLibraryPage() {
   const api = useMemo(() => getApiClients(), []);
+  const { pushToast } = useToast();
   const [movies, setMovies] = useState<MovieViewItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -290,6 +292,12 @@ export function MoviesLibraryPage() {
           await load();
         }}
         onSearch={id => setSearchMovieId(id)}
+        onSearchSubtitles={id => {
+          void api.subtitleApi
+            .searchMovieSubtitles(id)
+            .then(result => pushToast({ variant: 'success', message: result.message }))
+            .catch(() => pushToast({ variant: 'error', message: 'Subtitle search failed' }));
+        }}
       />
       {selectedMovie ? (
         <MovieInteractiveSearchModal

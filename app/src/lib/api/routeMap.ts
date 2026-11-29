@@ -70,6 +70,8 @@ export const routeMap = {
   subtitleMovieScan: (id: number) => `/api/subtitles/movie/${id}/scan`,
   subtitleMovieSearch: (id: number) => `/api/subtitles/movie/${id}/search`,
   subtitleMoviesBulk: '/api/subtitles/movies/bulk',
+  subtitleEpisodeSearch: (id: number) => `/api/subtitles/episode/${id}/search`,
+  subtitleCollectionSearch: (id: number) => `/api/subtitles/collection/${id}/search`,
   subtitleEpisodeVariants: (id: number) => `/api/subtitles/episode/${id}/variants`,
   subtitleSearch: '/api/subtitles/search',
   subtitleDownload: '/api/subtitles/download',

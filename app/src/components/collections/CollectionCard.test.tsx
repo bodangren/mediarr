@@ -9,6 +9,7 @@ const mockOnSearch = vi.fn();
 const mockOnEdit = vi.fn();
 const mockOnDelete = vi.fn();
 const mockOnNavigate = vi.fn();
+const mockOnSearchSubtitles = vi.fn();
 
 const mockCollection: MovieCollection = {
   id: 1,
@@ -304,5 +305,24 @@ describe('CollectionCard', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Request missing parts' }));
     expect(mockOnSearch).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('offers collection-wide subtitle search from the context menu', () => {
+    render(
+      <CollectionCard
+        collection={mockCollection}
+        onToggleMonitored={mockOnToggleMonitored}
+        onSearch={mockOnSearch}
+        onSearchSubtitles={mockOnSearchSubtitles}
+        onEdit={mockOnEdit}
+        onDelete={mockOnDelete}
+        onNavigate={mockOnNavigate}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByRole('article'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Search subtitles' }));
+
+    expect(mockOnSearchSubtitles).toHaveBeenCalledWith(1);
   });
 });

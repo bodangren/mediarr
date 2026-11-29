@@ -7,6 +7,7 @@ interface CollectionGridProps {
   collections: MovieCollection[];
   onToggleMonitored: (id: number, monitored: boolean) => void;
   onSearch: (id: number) => void;
+  onSearchSubtitles?: (id: number) => void;
   onEdit: (collection: MovieCollection) => void;
   onDelete: (id: number) => void;
   onNavigate?: (id: number) => void;
@@ -16,6 +17,7 @@ export function CollectionGrid({
   collections,
   onToggleMonitored,
   onSearch,
+  onSearchSubtitles,
   onEdit,
   onDelete,
   onNavigate,
@@ -37,6 +39,7 @@ export function CollectionGrid({
           collection={collection}
           onToggleMonitored={onToggleMonitored}
           onSearch={onSearch}
+          onSearchSubtitles={onSearchSubtitles}
           onEdit={onEdit}
           onDelete={onDelete}
           onNavigate={onNavigate}

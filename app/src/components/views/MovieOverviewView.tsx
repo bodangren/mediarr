@@ -1,6 +1,8 @@
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
+import { ContextMenu, ContextMenuItem, type ContextMenuState } from '@/components/ui/context-menu';
 import { Icon } from '@/components/primitives/Icon';
 import { StatusBadge } from '@/components/ui/status-badge-compat';
 import { LanguageBadge } from '@/components/subtitles/LanguageBadge';
@@ -17,6 +19,8 @@ interface MovieOverviewViewProps {
   onToggleMonitored: (id: number, monitored: boolean) => void;
   onDelete?: (id: number) => void;
   onSearch?: (id: number) => void;
+  /** Owner request 2026-11-29: "Search subtitles" from the movie context menu. */
+  onSearchSubtitles?: (id: number) => void;
   isLoading?: boolean;
 }
 
@@ -25,6 +29,7 @@ interface MovieOverviewCardProps {
   onToggleMonitored: (id: number, monitored: boolean) => void;
   onDelete?: (id: number) => void;
   onSearch?: (id: number) => void;
+  onSearchSubtitles?: (id: number) => void;
 }
 
 function summarizeMovieSubtitles(item: MovieListItem): ReturnType<typeof summarizeSubtitleCoverage> {
@@ -45,7 +50,9 @@ function summarizeMovieSubtitles(item: MovieListItem): ReturnType<typeof summari
   return summarizeSubtitleCoverage([...availableSet], [...missingSet]);
 }
 
-function MovieOverviewCard({ item, onToggleMonitored, onDelete, onSearch }: MovieOverviewCardProps) {
+function MovieOverviewCard({ item, onToggleMonitored, onDelete, onSearch, onSearchSubtitles }: MovieOverviewCardProps) {
+  const navigate = useNavigate();
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const fileStatus = getFileStatus(item);
   const posterUrl = item.posterUrl ?? '/images/placeholder-poster.png';
@@ -53,7 +60,13 @@ function MovieOverviewCard({ item, onToggleMonitored, onDelete, onSearch }: Movi
   const subtitleSummary = summarizeMovieSubtitles(item);
 
   return (
-    <article className="flex gap-4 rounded-md border border-border-subtle bg-surface-1 p-4 transition-colors hover:border-border-subtle hover:bg-surface-2">
+    <article
+      className="flex gap-4 rounded-md border border-border-subtle bg-surface-1 p-4 transition-colors hover:border-border-subtle hover:bg-surface-2"
+      onContextMenu={event => {
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
       {/* Poster Thumbnail */}
       <Link
         to={`/library/movies/${item.id}`}
@@ -213,6 +226,23 @@ function MovieOverviewCard({ item, onToggleMonitored, onDelete, onSearch }: Movi
           )}
         </div>
       </div>
+
+      {menu ? (
+        <ContextMenu label={`${item.title} actions`} state={menu} onClose={() => setMenu(null)}>
+          <ContextMenuItem
+            variant="primary"
+            onSelect={() => { setMenu(null); onSearchSubtitles?.(item.id); }}
+          >
+            Search subtitles
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => { setMenu(null); navigate(`/library/movies/${item.id}`); }}>
+            Open movie
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={() => { setMenu(null); onSearch?.(item.id); }}>
+            Search releases…
+          </ContextMenuItem>
+        </ContextMenu>
+      ) : null}
     </article>
   );
 }
@@ -234,7 +264,7 @@ function MovieOverviewCardSkeleton() {
   );
 }
 
-export function MovieOverviewView({ items, onToggleMonitored, onDelete, onSearch, isLoading }: MovieOverviewViewProps) {
+export function MovieOverviewView({ items, onToggleMonitored, onDelete, onSearch, onSearchSubtitles, isLoading }: MovieOverviewViewProps) {
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -263,6 +293,7 @@ export function MovieOverviewView({ items, onToggleMonitored, onDelete, onSearch
           onToggleMonitored={onToggleMonitored}
           onDelete={onDelete}
           onSearch={onSearch}
+          onSearchSubtitles={onSearchSubtitles}
         />
       ))}
     </div>

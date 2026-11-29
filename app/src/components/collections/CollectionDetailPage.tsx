@@ -104,6 +104,16 @@ export function CollectionDetailPage() {
                   Request missing parts
                 </RowActionMenuItem>
                 <RowActionMenuItem
+                  onSelect={() => {
+                    void api.subtitleApi
+                      .searchCollectionSubtitles(collection.id)
+                      .then(result => pushToast({ variant: 'success', message: result.message }))
+                      .catch(() => pushToast({ variant: 'error', message: 'Subtitle search failed.' }));
+                  }}
+                >
+                  Search subtitles
+                </RowActionMenuItem>
+                <RowActionMenuItem
                   disabled={syncMutation.isPending}
                   onSelect={() => syncMutation.mutate()}
                 >

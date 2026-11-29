@@ -9,6 +9,8 @@ interface CollectionCardProps {
   collection: MovieCollection;
   onToggleMonitored: (id: number, monitored: boolean) => void;
   onSearch: (id: number) => void;
+  /** Owner request 2026-11-29: collection-wide "Search subtitles" from the context menu. */
+  onSearchSubtitles?: (id: number) => void;
   onEdit: (collection: MovieCollection) => void;
   onDelete: (id: number) => void;
   onNavigate?: (id: number) => void;
@@ -18,6 +20,7 @@ export function CollectionCard({
   collection,
   onToggleMonitored,
   onSearch,
+  onSearchSubtitles,
   onEdit,
   onDelete,
   onNavigate,
@@ -132,6 +135,11 @@ export function CollectionCard({
           onSelect={() => { setMenu(null); onSearch(collection.id); }}
         >
           Request missing parts
+        </ContextMenuItem>
+        <ContextMenuItem
+          onSelect={() => { setMenu(null); onSearchSubtitles?.(collection.id); }}
+        >
+          Search subtitles
         </ContextMenuItem>
         <ContextMenuItem onSelect={() => { setMenu(null); onNavigate?.(collection.id); }}>
           Open collection

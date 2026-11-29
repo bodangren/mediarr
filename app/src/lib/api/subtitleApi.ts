@@ -74,6 +74,13 @@ const subtitleSearchResultSchema = z.object({
   subtitlesDownloaded: z.number(),
 });
 
+const collectionSubtitleSearchSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  moviesSearched: z.number(),
+  subtitlesDownloaded: z.number(),
+});
+
 const bulkUpdateMoviesSchema = z.object({
   success: z.boolean(),
   message: z.string(),
@@ -245,6 +252,22 @@ export function createSubtitleApi(client: ApiHttpClient) {
           method: 'POST',
         },
         diskScanResultSchema,
+      );
+    },
+
+    /** Owner request 2026-11-29: single-episode "Search subtitles" context menu. */
+    searchEpisodeSubtitles(episodeId: number): Promise<SubtitleSearchResult> {
+      return client.request(
+        { path: routeMap.subtitleEpisodeSearch(episodeId), method: 'POST' },
+        subtitleSearchResultSchema,
+      );
+    },
+
+    /** Owner request 2026-11-29: collection-wide subtitle search from the collection context menu. */
+    searchCollectionSubtitles(collectionId: number): Promise<{ success: boolean; message: string; moviesSearched: number; subtitlesDownloaded: number }> {
+      return client.request(
+        { path: routeMap.subtitleCollectionSearch(collectionId), method: 'POST' },
+        collectionSubtitleSearchSchema,
       );
     },
 

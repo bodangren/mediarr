@@ -49,6 +49,16 @@ export function CollectionsPage() {
     },
   });
 
+  const subtitleSearchMutation = useMutation({
+    mutationFn: (id: number) => api.subtitleApi.searchCollectionSubtitles(id),
+    onSuccess: result => {
+      pushToast({ variant: 'success', message: result.message });
+    },
+    onError: () => {
+      pushToast({ variant: 'error', message: 'Subtitle search failed.' });
+    },
+  });
+
   const searchMutation = useMutation({
     mutationFn: (id: number) => api.collectionApi.search(id),
     onSuccess: result => {
@@ -113,6 +123,7 @@ export function CollectionsPage() {
           collections={collections}
           onToggleMonitored={(id, monitored) => toggleMonitoredMutation.mutate({ id, monitored })}
           onSearch={id => searchMutation.mutate(id)}
+          onSearchSubtitles={id => subtitleSearchMutation.mutate(id)}
           onEdit={collection => setEditingCollection(collection)}
           onDelete={id => deleteMutation.mutate(id)}
           onNavigate={id => navigate(`/library/collections/${id}`)}

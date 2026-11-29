@@ -1,0 +1,1 @@
+fix(subtitles): queue client requests, explain the not-loading sidecars.\n\nDurable /config/subtitle-requests.jsonl queue wired to all five subtitle-search surfaces;\nplayer accepts plain zh; library scan reconciles sidecar language codes; SOP reads the\nqueue first and diagnoses before regenerating. APK 1.4.1 / 159 installed.

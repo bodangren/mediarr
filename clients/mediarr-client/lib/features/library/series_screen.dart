@@ -429,8 +429,38 @@ class _SeriesScreenState extends ConsumerState<SeriesScreen> {
           label: 'Mark unwatched',
           onSelected: () => _setSeriesWatched(series, false),
         ),
+        TvContextAction(
+          label: 'Search subtitles (all episodes)',
+          onSelected: () => _searchSeriesSubtitles(series),
+        ),
       ],
     );
+  }
+
+  /// Owner request 2026-11-29: subtitle search for the whole series from the context menu.
+  Future<void> _searchSeriesSubtitles(Series series) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Searching subtitles for ${series.title}…')),
+    );
+    try {
+      final downloaded = await ref
+          .read(apiClientProvider.notifier)
+          .runSubtitleAutomation(seriesId: series.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            downloaded > 0
+                ? '$downloaded subtitle(s) downloaded'
+                : 'No subtitles found for ${series.title}',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Subtitle search failed')),
+      );
+    }
   }
 
   Future<void> _setSeriesWatched(Series series, bool watched) async {

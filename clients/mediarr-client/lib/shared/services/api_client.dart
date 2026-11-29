@@ -15,6 +15,7 @@ import '../models/library_item.dart';
 import '../models/library_search_item.dart';
 import '../models/movie.dart';
 import '../models/subtitle_coverage.dart';
+import 'subtitle_search_path.dart';
 import '../models/search_result.dart';
 import '../models/series.dart';
 import '../models/subtitle_models.dart';
@@ -1699,6 +1700,35 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
       }
     }
     return const [];
+  }
+
+  /// Owner request 2026-11-29: the TV context menus need one call per surface to run the subtitle
+  /// automation (the same run the SPA menus use). Returns the number of subtitles downloaded.
+  Future<int> runSubtitleAutomation({
+    int? movieId,
+    int? seriesId,
+    int? seasonNumber,
+    int? episodeId,
+    int? collectionId,
+  }) async {
+    final path = subtitleSearchPath(
+      movieId: movieId,
+      seriesId: seriesId,
+      seasonNumber: seasonNumber,
+      episodeId: episodeId,
+      collectionId: collectionId,
+    );
+    final response = await _dio.post<Map<String, dynamic>>(
+      path,
+      options: Options(extra: {'silentError': true}),
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) {
+        return (data['subtitlesDownloaded'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return 0;
   }
 
   /// Search for subtitles for a movie or episode.

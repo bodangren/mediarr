@@ -219,8 +219,68 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
           label: 'Mark season unwatched',
           onSelected: () => _setSeasonWatched(season.seasonNumber, false),
         ),
+        TvContextAction(
+          label: 'Search subtitles',
+          onSelected: () => _searchSeasonSubtitles(season.seasonNumber),
+        ),
       ],
     );
+  }
+
+  /// Owner request 2026-11-29: subtitle search for one season / one episode from the context menu.
+  Future<void> _searchSeasonSubtitles(int seasonNumber) async {
+    final seriesId = _detail?.id ?? widget.series.id;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Searching subtitles for season $seasonNumber…')),
+    );
+    try {
+      final downloaded = await ref
+          .read(apiClientProvider.notifier)
+          .runSubtitleAutomation(seriesId: seriesId, seasonNumber: seasonNumber);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            downloaded > 0
+                ? '$downloaded subtitle(s) downloaded'
+                : 'No subtitles found for season $seasonNumber',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Subtitle search failed')),
+      );
+    }
+  }
+
+  Future<void> _searchEpisodeSubtitles(EpisodeListItem episode) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Searching subtitles for S${_pad(_episodeSeasonMap[episode.id] ?? 1)}E${_pad(episode.episodeNumber)}…',
+        ),
+      ),
+    );
+    try {
+      final downloaded = await ref
+          .read(apiClientProvider.notifier)
+          .runSubtitleAutomation(episodeId: episode.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            downloaded > 0
+                ? '$downloaded subtitle(s) downloaded'
+                : 'No subtitles found for this episode',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Subtitle search failed')),
+      );
+    }
   }
 
   Future<void> _setSeasonWatched(int seasonNumber, bool watched) async {
@@ -251,6 +311,10 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
         TvContextAction(
           label: 'Mark unwatched',
           onSelected: () => _setEpisodeWatched(episode, false),
+        ),
+        TvContextAction(
+          label: 'Search subtitles',
+          onSelected: () => _searchEpisodeSubtitles(episode),
         ),
       ],
     );

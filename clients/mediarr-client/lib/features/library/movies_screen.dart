@@ -559,8 +559,38 @@ class _MoviesScreenState extends ConsumerState<MoviesScreen> {
           label: 'Mark unwatched',
           onSelected: () => _setWatched(movie, false),
         ),
+        TvContextAction(
+          label: 'Search subtitles',
+          onSelected: () => _searchMovieSubtitles(movie),
+        ),
       ],
     );
+  }
+
+  /// Owner request 2026-11-29: run the subtitle automation for this movie from the context menu.
+  Future<void> _searchMovieSubtitles(Movie movie) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(content: Text('Searching subtitles for ${movie.title}…')),
+    );
+    try {
+      final downloaded = await ref
+          .read(apiClientProvider.notifier)
+          .runSubtitleAutomation(movieId: movie.id);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            downloaded > 0
+                ? '$downloaded subtitle(s) downloaded'
+                : 'No subtitles found for ${movie.title}',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Subtitle search failed')),
+      );
+    }
   }
 
   Future<void> _openMovieDetail(BuildContext context, Movie movie) async {

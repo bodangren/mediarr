@@ -20,6 +20,7 @@ import type { SettingsService } from '../services/SettingsService';
 import type { SubtitleInventoryApiService } from '../services/SubtitleInventoryApiService';
 import type { SubtitleProviderFactory } from '../services/SubtitleProviderFactory';
 import type { SubtitleAutomationService } from '../services/SubtitleAutomationService';
+import type { SubtitleRequestQueue } from '../services/SubtitleRequestQueue';
 import type { PlaybackService } from '../services/PlaybackService';
 import type { MetadataProvider } from '../services/MetadataProvider';
 import type { CollectionService } from '../services/CollectionService';
@@ -99,6 +100,8 @@ export interface ApiDependencies {
     | 'isProviderAvailable'
     | 'getProviderUnavailableReason'
   > | undefined;
+  /** Durable client subtitle requests consumed by the operator's zimuku run (providers removed). */
+  subtitleRequestQueue?: Pick<SubtitleRequestQueue, 'request' | 'pendingLines' | 'file'> | undefined;
   subtitleAutomationService?: Pick<
     SubtitleAutomationService,
     'runAutomationCycle' | 'runTargetedAutomationCycle' | 'onMovieImported' | 'onEpisodeImported'

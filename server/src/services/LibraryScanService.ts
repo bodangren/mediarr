@@ -487,6 +487,7 @@ export class LibraryScanService {
 
     // Tolerate Dirent-shaped entries (test mocks) as well as plain names.
     let registered = 0;
+    let repaired = 0;
     const entries = await this.readDirectoryCached(directory);
     if (entries.length === 0) return 0;
 
@@ -517,19 +518,35 @@ export class LibraryScanService {
     const fullPaths = sidecars.map(entry => path.join(directory, entry));
     const existing = await (this.prisma as any).variantSubtitleTrack.findMany({
       where: { variantId, filePath: { in: fullPaths } },
-      select: { filePath: true },
+      select: { id: true, filePath: true, languageCode: true },
     });
-    const existingPaths = new Set(((existing ?? []) as Array<{ filePath: string }>).map(track => track.filePath));
+    const existingByPath = new Map(
+      ((existing ?? []) as Array<{ id: number; filePath: string; languageCode: string | null }>)
+        .map(track => [track.filePath, track]),
+    );
 
     let sidecarIndex = 0;
     for (const entry of sidecars) {
       if (++sidecarIndex % 25 === 0) await yieldToLoop();
       const fullPath = path.join(directory, entry);
-      if (existingPaths.has(fullPath)) {
+      const parsed = this.parseSidecarSubtitleName(videoBaseName, entry);
+      const recorded = existingByPath.get(fullPath);
+      if (recorded) {
+        // Repair the language metadata written by older fetch/merge paths (e.g. plain `zh` for a
+        // `.zho.srt` sidecar). The client auto-selects Chinese subtitles by language code, so a
+        // wrong code makes an existing sidecar look like it never loads (owner report 2026-11-29:
+        // American Dad S1).
+        if (parsed.languageCode && recorded.languageCode !== parsed.languageCode) {
+          await (this.prisma as any).variantSubtitleTrack.update({
+            where: { id: recorded.id },
+            data: { languageCode: parsed.languageCode, isForced: parsed.isForced, isHi: parsed.isHi },
+          });
+          repaired += 1;
+        }
         continue;
       }
       const stats = await fs.stat(fullPath);
-      const { languageCode, isForced, isHi } = this.parseSidecarSubtitleName(videoBaseName, entry);
+      const { languageCode, isForced, isHi } = parsed;
       await (this.prisma as any).variantSubtitleTrack.create({
         data: {
           variantId,

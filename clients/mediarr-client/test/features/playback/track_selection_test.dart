@@ -44,6 +44,8 @@ void main() {
   group('isChineseSimplified', () {
     test('matches exact ISO 639-2/B zho', () {
       expect(isChineseSimplified('zho'), isTrue);
+      // Engine-registered `.zho.srt` sidecars carry plain `zh` (see American Dad S1, 2026-11-29).
+      expect(isChineseSimplified('zh'), isTrue);
     });
 
     test('matches exact ISO 639-2/T chi', () {

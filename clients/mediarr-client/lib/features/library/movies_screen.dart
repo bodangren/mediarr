@@ -581,8 +581,8 @@ class _MoviesScreenState extends ConsumerState<MoviesScreen> {
         SnackBar(
           content: Text(
             downloaded > 0
-                ? '$downloaded subtitle(s) downloaded'
-                : 'No subtitles found for ${movie.title}',
+                ? 'Requested $downloaded subtitle file(s) — the operator will fetch them'
+                : 'No subtitle files to request for ${movie.title}',
           ),
         ),
       );

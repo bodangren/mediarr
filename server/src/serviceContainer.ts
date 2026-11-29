@@ -32,6 +32,7 @@ import { ImportManager } from './services/ImportManager';
 import { Organizer } from './services/Organizer';
 import { CollectionService } from './services/CollectionService';
 import { SimilarTitlesService } from './services/SimilarTitlesService';
+import { SubtitleRequestQueue } from './services/SubtitleRequestQueue';
 import {
   DataDirectoryInitializer,
   resolveRequiredDataDirectories,
@@ -401,6 +402,9 @@ export async function createServiceContainer(
     : new MetadataProvider(httpClient, settingsService);
   const collectionService = new CollectionService(prisma, httpClient, settingsService);
   const similarTitlesService = new SimilarTitlesService(prisma, httpClient, settingsService);
+  const subtitleRequestQueue = new SubtitleRequestQueue(
+    path.join(env.CONFIG_DIR ?? path.dirname(options.databaseUrl.replace(/^file:/, '')), 'subtitle-requests.jsonl'),
+  );
   /**
    * Client playback signals (owner request 2026-11-21): the TV tells the server it is
    * playing, and the heavy media jobs stand down while that is true.
@@ -636,6 +640,7 @@ export async function createServiceContainer(
         collectionRepository,
         collectionService,
         similarTitlesService,
+        subtitleRequestQueue,
         scheduler,
         logReaderService: globalLogBuffer,
         backupService,
@@ -685,6 +690,7 @@ export async function createServiceContainer(
         collectionRepository,
         collectionService,
         similarTitlesService,
+        subtitleRequestQueue,
         scheduler,
         logReaderService: globalLogBuffer,
         backupService,

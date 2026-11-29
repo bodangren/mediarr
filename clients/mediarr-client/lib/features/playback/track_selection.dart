@@ -110,6 +110,10 @@ bool isChineseSimplified(String? language) {
   final normalized = language.trim().toLowerCase();
   if (normalized.isEmpty) return false;
 
+  // Plain ISO 639-1 `zh` is what the engine registers for `.zho.srt` sidecars written by the
+  // hand-built bilingual SOP; without it the player never auto-selected those tracks (owner report
+  // 2026-11-29: American Dad S1 Chinese subtitles "not loading").
+  if (normalized == 'zh') return true;
   if (normalized == 'zho' || normalized == 'chi') return true;
   if (normalized.startsWith('zho') || normalized.startsWith('chi')) return true;
   if (normalized.contains('zh-hans')) return true;

@@ -19,6 +19,10 @@
    cookie, so you land on the page you asked for. **Never guess the digits** — re-screenshot if
    unreadable.
 
+## Client requests come first
+
+The TV/SPA "Search subtitles" action queues a PENDING line in `/config/subtitle-requests.jsonl` (`mediaType`, variant ids). Read it read-only, take those as the top-priority picks, and resolve each by appending a line with the same `id` and `state: DONE|FAILED` plus `placedPath`/`reason` (latest line per id wins). No provider API exists for this — the request is a signal for this browser/ASR SOP.
+
 ## Pick the items (read-only, max 2 per run; zero is valid and must be reported)
 
 ```bash

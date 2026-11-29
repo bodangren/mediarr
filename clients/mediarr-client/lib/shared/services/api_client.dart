@@ -1771,7 +1771,11 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
     if (response.statusCode == 200 && response.data != null) {
       final data = _unwrap(response.data);
       if (data is Map<String, dynamic>) {
-        return (data['subtitlesDownloaded'] as num?)?.toInt() ?? 0;
+        // The engine queues client requests for the operator's zimuku SOP; `requested` is the
+        // durable count. Older provider replies used `subtitlesDownloaded` — still tolerated.
+        return (data['requested'] as num?)?.toInt()
+            ?? (data['subtitlesDownloaded'] as num?)?.toInt()
+            ?? 0;
       }
     }
     return 0;

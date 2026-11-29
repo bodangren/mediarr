@@ -437,30 +437,32 @@ describe('subtitleRoutes phase 3 contract', () => {
     await app.close();
   });
 
-  it('runs movie and series subtitle search convenience endpoints', async () => {
-    const onMovieImported = vi.fn().mockResolvedValue({
-      variantsScanned: 2,
-      missingSynced: 2,
-      wantedQueued: 1,
-      downloaded: 1,
-      failed: 0,
-    });
-    const onEpisodeImported = vi.fn().mockResolvedValue({
-      variantsScanned: 1,
-      missingSynced: 1,
-      wantedQueued: 1,
-      downloaded: 1,
-      failed: 0,
-    });
+  it('queues durable subtitle requests for the operator (movie and series)', async () => {
+    const requestedTargets: Array<Record<string, unknown>> = [];
     const { app } = createApp({
       prisma: {
         episode: {
           findMany: vi.fn().mockResolvedValue([{ id: 301 }, { id: 302 }]),
         },
+        mediaFileVariant: {
+          findMany: vi.fn(async (args: { where: Record<string, unknown> }) => (
+            args.where.movieId !== undefined
+              ? [{ id: 9001 }]
+              : [{ id: 9002 }, { id: 9003 }]
+          )),
+        },
       },
-      subtitleAutomationService: {
-        onMovieImported,
-        onEpisodeImported,
+      subtitleRequestQueue: {
+        request: vi.fn(async (target: Record<string, unknown>) => {
+          requestedTargets.push(target);
+          return {
+            requested: (target.variantIds as number[]).length,
+            deduped: false,
+            file: '/config/subtitle-requests.jsonl',
+          };
+        }),
+        pendingLines: vi.fn(async () => []),
+        file: '/config/subtitle-requests.jsonl',
       },
     });
 
@@ -469,24 +471,22 @@ describe('subtitleRoutes phase 3 contract', () => {
       url: '/api/subtitles/movie/17/search',
     });
     expect(movieResponse.statusCode).toBe(200);
-    expect(onMovieImported).toHaveBeenCalledWith(17);
     expect(movieResponse.json().data).toEqual(expect.objectContaining({
       success: true,
-      episodesSearched: 2,
-      subtitlesDownloaded: 1,
+      requested: 1,
     }));
+    expect(requestedTargets[0]).toMatchObject({ mediaType: 'MOVIE', movieId: 17, variantIds: [9001] });
 
     const seriesResponse = await app.inject({
       method: 'POST',
       url: '/api/subtitles/series/22/search',
     });
     expect(seriesResponse.statusCode).toBe(200);
-    expect(onEpisodeImported).toHaveBeenCalledTimes(2);
     expect(seriesResponse.json().data).toEqual(expect.objectContaining({
       success: true,
-      episodesSearched: 2,
-      subtitlesDownloaded: 2,
+      requested: 2,
     }));
+    expect(requestedTargets[1]).toMatchObject({ mediaType: 'SERIES', seriesId: 22, variantIds: [9002, 9003] });
 
     await app.close();
   });

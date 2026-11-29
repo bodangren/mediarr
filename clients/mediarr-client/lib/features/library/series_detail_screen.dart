@@ -299,8 +299,8 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
         SnackBar(
           content: Text(
             downloaded > 0
-                ? '$downloaded subtitle(s) downloaded'
-                : 'No subtitles found for season $seasonNumber',
+                ? 'Requested $downloaded subtitle file(s) — the operator will fetch them'
+                : 'No subtitle files to request for season $seasonNumber',
           ),
         ),
       );
@@ -328,8 +328,8 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
         SnackBar(
           content: Text(
             downloaded > 0
-                ? '$downloaded subtitle(s) downloaded'
-                : 'No subtitles found for this episode',
+                ? 'Requested $downloaded subtitle file(s) — the operator will fetch them'
+                : 'No subtitle files to request for this episode',
           ),
         ),
       );

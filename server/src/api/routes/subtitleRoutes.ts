@@ -1474,20 +1474,47 @@ export function registerSubtitleRoutes(
     });
   });
 
-  app.post('/api/subtitles/movie/:id/search', async (request, reply) => {
-    if (!deps.subtitleAutomationService?.onMovieImported) {
-      throw new ValidationError('Subtitle automation service is not configured');
+  /**
+   * Subtitles are acquired by the operator through the zimuku browser SOP — provider APIs were
+   * deliberately removed. A client "Search subtitles" click must therefore queue a durable request
+   * the operator consumes, not call the dead provider automation (which answered "0 downloaded"
+   * with no provider and looked like a broken button to the owner).
+   */
+  const queueSubtitleRequest = async (
+    target: Parameters<NonNullable<ApiDependencies['subtitleRequestQueue']>['request']>[0],
+  ) => {
+    const queue = deps.subtitleRequestQueue;
+    if (!queue) {
+      throw new ValidationError('Subtitle request queue is not configured');
     }
+    return queue.request(target);
+  };
 
+  const mediaVariantIds = async (where: Record<string, unknown>): Promise<number[]> => {
+    const variants = (await (deps.prisma as any).mediaFileVariant?.findMany({
+      where,
+      select: { id: true },
+    })) as Array<{ id: number }> | undefined;
+    return (variants ?? []).map((variant) => variant.id);
+  };
+
+  const queuedReply = (
+    reply: Parameters<typeof sendSuccess>[0],
+    result: { requested: number; deduped: boolean },
+  ) => sendSuccess(reply, {
+    success: true,
+    requested: result.requested,
+    deduped: result.deduped,
+    message: result.deduped
+      ? 'Already requested — the operator will fetch these subtitles'
+      : `Requested ${result.requested} subtitle file(s) — the operator will fetch them from zimuku`,
+  });
+
+  app.post('/api/subtitles/movie/:id/search', async (request, reply) => {
     const movieId = parseIdParam((request.params as { id?: string }).id ?? '', 'movie');
-    const stats = await deps.subtitleAutomationService.onMovieImported(movieId);
-
-    return sendSuccess(reply, {
-      success: true,
-      message: 'Movie subtitle search completed',
-      episodesSearched: stats.variantsScanned,
-      subtitlesDownloaded: stats.downloaded,
-    });
+    const variantIds = await mediaVariantIds({ movieId });
+    const result = await queueSubtitleRequest({ mediaType: 'MOVIE', movieId, variantIds });
+    return queuedReply(reply, result);
   });
 
   /**
@@ -1495,21 +1522,14 @@ export function registerSubtitleRoutes(
    * iterate episodes; this is the single-episode surface used by the episode context menu.
    */
   app.post('/api/subtitles/episode/:episodeId/search', async (request, reply) => {
-    if (!deps.subtitleAutomationService?.onEpisodeImported) {
-      throw new ValidationError('Subtitle automation service is not configured');
-    }
     const episodeId = parseIdParam((request.params as { episodeId?: string }).episodeId ?? '', 'episode');
     const episode = await (deps.prisma as any).episode?.findUnique({ where: { id: episodeId }, select: { id: true } });
     if (!episode) {
       throw new NotFoundError(`Episode ${episodeId} not found`);
     }
-    const stats = await deps.subtitleAutomationService.onEpisodeImported(episodeId);
-    return sendSuccess(reply, {
-      success: true,
-      message: 'Episode subtitle search completed',
-      episodesSearched: 1,
-      subtitlesDownloaded: stats.downloaded,
-    });
+    const variantIds = await mediaVariantIds({ episodeId });
+    const result = await queueSubtitleRequest({ mediaType: 'EPISODE', episodeId, variantIds });
+    return queuedReply(reply, result);
   });
 
   /**
@@ -1517,9 +1537,6 @@ export function registerSubtitleRoutes(
    * automation for every movie in the collection that actually has a file.
    */
   app.post('/api/subtitles/collection/:collectionId/search', async (request, reply) => {
-    if (!deps.subtitleAutomationService?.onMovieImported) {
-      throw new ValidationError('Subtitle automation service is not configured');
-    }
     const collectionId = parseIdParam((request.params as { collectionId?: string }).collectionId ?? '', 'collection');
     const prisma = deps.prisma as any;
     const collection = await prisma.collection?.findUnique({ where: { id: collectionId }, select: { id: true } });
@@ -1530,19 +1547,14 @@ export function registerSubtitleRoutes(
       where: { collectionId, fileVariants: { some: {} } },
       select: { id: true },
     }) as Array<{ id: number }> | undefined;
-    let moviesSearched = 0;
-    let subtitlesDownloaded = 0;
-    for (const movie of movies ?? []) {
-      const stats = await deps.subtitleAutomationService.onMovieImported(movie.id);
-      moviesSearched += 1;
-      subtitlesDownloaded += stats.downloaded;
-    }
-    return sendSuccess(reply, {
-      success: true,
-      message: `Collection subtitle search completed (${moviesSearched} movie(s))`,
-      moviesSearched,
-      subtitlesDownloaded,
+    const movieIds = (movies ?? []).map((movie) => movie.id);
+    const variantIds = movieIds.length > 0 ? await mediaVariantIds({ movieId: { in: movieIds } }) : [];
+    const result = await queueSubtitleRequest({
+      mediaType: 'COLLECTION',
+      collectionId,
+      variantIds,
     });
+    return queuedReply(reply, result);
   });
 
   app.post('/api/subtitles/series/:id/sync', async (request, reply) => {
@@ -1629,31 +1641,16 @@ export function registerSubtitleRoutes(
   });
 
   app.post('/api/subtitles/series/:id/search', async (request, reply) => {
-    if (!deps.subtitleAutomationService?.onEpisodeImported) {
-      throw new ValidationError('Subtitle automation service is not configured');
-    }
-
     const seriesId = parseIdParam((request.params as { id?: string }).id ?? '', 'series');
     const prisma = deps.prisma as any;
     const episodes = await prisma.episode.findMany({
       where: { seriesId },
       select: { id: true },
     });
-
-    let episodesSearched = 0;
-    let subtitlesDownloaded = 0;
-    for (const episode of episodes) {
-      const stats = await deps.subtitleAutomationService.onEpisodeImported(episode.id);
-      episodesSearched += stats.variantsScanned;
-      subtitlesDownloaded += stats.downloaded;
-    }
-
-    return sendSuccess(reply, {
-      success: true,
-      message: 'Series subtitle search completed',
-      episodesSearched,
-      subtitlesDownloaded,
-    });
+    const episodeIds = (episodes ?? []).map((episode: { id: number }) => episode.id);
+    const variantIds = episodeIds.length > 0 ? await mediaVariantIds({ episodeId: { in: episodeIds } }) : [];
+    const result = await queueSubtitleRequest({ mediaType: 'SERIES', seriesId, variantIds });
+    return queuedReply(reply, result);
   });
 
   app.post<{ Params: { id: string; season: string } }>('/api/subtitles/series/:id/season/:season/search', {
@@ -1668,10 +1665,6 @@ export function registerSubtitleRoutes(
       },
     },
   }, async (request, reply) => {
-    if (!deps.subtitleAutomationService?.onEpisodeImported) {
-      throw new ValidationError('Subtitle automation service is not configured');
-    }
-
     const seriesId = parseIdParam((request.params as { id?: string }).id ?? '', 'series');
     const seasonNumber = parseInt((request.params as { season?: string }).season ?? '', 10);
     if (isNaN(seasonNumber)) throw new ValidationError('Invalid season number');
@@ -1681,20 +1674,9 @@ export function registerSubtitleRoutes(
       where: { seriesId, seasonNumber },
       select: { id: true },
     });
-
-    let episodesSearched = 0;
-    let subtitlesDownloaded = 0;
-    for (const episode of episodes) {
-      const stats = await deps.subtitleAutomationService.onEpisodeImported(episode.id);
-      episodesSearched += stats.variantsScanned;
-      subtitlesDownloaded += stats.downloaded;
-    }
-
-    return sendSuccess(reply, {
-      success: true,
-      message: `Season ${seasonNumber} subtitle search completed`,
-      episodesSearched,
-      subtitlesDownloaded,
-    });
+    const episodeIds = (episodes ?? []).map((episode: { id: number }) => episode.id);
+    const variantIds = episodeIds.length > 0 ? await mediaVariantIds({ episodeId: { in: episodeIds } }) : [];
+    const result = await queueSubtitleRequest({ mediaType: 'SEASON', seriesId, seasonNumber, variantIds });
+    return queuedReply(reply, result);
   });
 }

@@ -65,6 +65,29 @@ describe('LibraryScanService.registerPendingSidecars', () => {
     expect(created[0].languageCode).toBe('zho');
   });
 
+  it('repairs a sidecar whose language code was written as plain zh', async () => {
+    const video = join(root, 'Show.S01E01.mkv');
+    await writeFile(video, 'x');
+    const sidecar = join(root, 'Show.S01E01.zho.srt');
+    await writeFile(sidecar, '1\n00:00:01,000 --> 00:00:02,000\n你好\n');
+    const updates: Array<{ id: number; data: Record<string, unknown> }> = [];
+    const prisma = {
+      ...fakePrisma([{ id: 7, path: video }], [sidecar]).prisma,
+    } as any;
+    prisma.variantSubtitleTrack.findMany = async () => ([
+      { id: 55, filePath: sidecar, languageCode: 'zh' },
+    ]);
+    prisma.variantSubtitleTrack.update = async (args: { where: { id: number }; data: Record<string, unknown> }) => {
+      updates.push({ id: args.where.id, data: args.data });
+      return args;
+    };
+    const service = new LibraryScanService(prisma);
+
+    await service.registerSidecarSubtitleTracks(7, video);
+
+    expect(updates).toEqual([{ id: 55, data: expect.objectContaining({ languageCode: 'zho' }) }]);
+  });
+
   it('does not duplicate a sidecar that is already recorded', async () => {
     const video = join(root, 'movie.mkv');
     await writeFile(video, 'x');

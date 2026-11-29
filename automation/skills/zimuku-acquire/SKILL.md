@@ -11,6 +11,32 @@ is [`automation/prompts/subtitle-acquire-zimuku.md`](../../prompts/subtitle-acqu
 it before acting. No subtitle-provider API and no Mediarr REST calls are involved; the engine's own
 `subtitle-sync` / `library-scan` tasks register and align the sidecar afterwards.
 
+## Client requests come first
+
+A TV/SPA "Search subtitles" press does **not** call a provider — it appends a durable request to
+`/config/subtitle-requests.jsonl` (owner decision 2026-11-11: no provider APIs). Every run starts by
+reading the PENDING requests; they are the owner's explicit asks and outrank the watch-history
+heuristic. Resolve each by appending one line with the same `id` and `state: "DONE"` (or `"FAILED"`)
+plus `placedPath`/`reason` — latest line per id wins, never edit earlier lines. Respect the 2-item
+budget; a long queue drains over subsequent runs, oldest first.
+
+## Diagnose an existing Chinese sidecar before regenerating
+
+An existing `<video>.zho.srt` is not proof that it works. Check, in order:
+
+1. **Registered?** `VariantSubtitleTrack` has an `EXTERNAL` row and the playback manifest
+   (`GET /api/playback/<episodeId>?type=episode`) lists the track.
+2. **Language code the client auto-selects?** The TV player treats `zho`, `chi`, `zh-hans` and plain
+   `zh` as Chinese. A `.zho.srt` recorded as another code never auto-loads. The library scan repairs
+   the code from the filename; verify the manifest afterwards.
+3. **Valid SRT?** cue count > 0, monotonic `HH:MM:SS,mmm --> HH:MM:SS,mmm` lines, start < end, last
+   cue inside the video duration (`ffprobe`), no empty cues; bilingual sidecars stack Chinese then
+   English.
+4. **Aligned?** `subtitle-sync` runs ffsubsync; a last-cue delta within ~±60 s is normal, middle drift
+   is not.
+5. Only when structurally broken, unrepairably misaligned, or assigned to the wrong episode do you
+   rebuild it (keep the old file as `.orig.bak`).
+
 ## Preconditions
 
 - `mcp__webbridge__navigate` / `evaluate` / `screenshot` registered and the Chrome extension

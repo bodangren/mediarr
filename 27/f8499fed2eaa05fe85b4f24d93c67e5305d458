@@ -1,0 +1,11 @@
+docs(music): owner album-acquisition path
+
+Task: owner request 2026-12-03 — first four albums from Metallica, Megadeth, Iron Maiden; first two from Brad Sucks.
+
+Changes:
+- automation/skills/music-operator/SKILL.md: new section 5b 'Owner-requested albums (direct album acquisition)' — write the album list + canonical track counts first; source whole albums from the artist's own release page or an archive.org full-album item and verify the track list before filing; TPB music swarms are dead here (started 320 kbps magnet: Availability None, 0 peers); download with curl --http1.1 / Range resume and verify byte sizes (Squarespace resets HTTP/2 mid-file, archive.org resets under load); tag before beets (strip BOM, track=N/total); beet import -A when MusicBrainz is busy; engine music-scan registers in ≤30 min; receipts per album.
+- measure/lessons-learned.md: dated lesson — dead music torrent surface, verify source against canonical track list, truncation hides behind ffmpeg retagging.
+- measure/tracks.md: new in-progress track feature_owner_albums_20261203.
+- measure/tracks/feature_owner_albums_20261203/{spec,plan}.md: owner request, interpretation (14 albums / 125 tracks), source decision, acceptance.
+
+Why: the owner asks for albums directly now; the music-operator skill only documented YouTube singles, so the next album request would repeat the dead-torrent probe and the truncated-download trap.

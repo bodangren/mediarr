@@ -475,3 +475,20 @@ language code one the player auto-selects (`zho`/`chi`/`zh-hans`/`zh`), is the S
 and inside the video duration, is it aligned? Only a genuinely broken/misaligned/misassigned sidecar is
 rebuilt (keeping `.orig.bak`). American Dad S1 looked "not loading" only because its valid sidecars
 carried `languageCode: "zh"` while the player accepted everything except plain `zh`.
+
+## Album requests are album work: verify the track list, tag before beets, know which surfaces are dead
+
+Owner request 2026-12-03 (*"the first four albums from metallica, megadeth, iron maiden … first two
+from Brad Sucks"*) surfaced three facts worth keeping. **(a) The Pirate Bay music swarms are dead
+here** — a 320 kbps *Kill 'Em All* magnet with a listed seeder sat at `Availability: None`, 0 peers,
+no metadata after being started; a run that keeps retrying music torrents burns its whole window. The
+working surfaces are the artist's own release page (bradsucks.net links per-track MP3s) and
+**archive.org full-album audio items** (metadata API lists per-track title/number/size, direct
+download needs no peers). **(b) Verify the source against the canonical track list before filing** —
+archive.org has live bootlegs, MIDI versions and "Apple Music preview" videos under the album name;
+the item's `creator`, `date` and ordered track titles are the check. **(c) Truncation hides**: the
+Squarespace CDN resets HTTP/2 streams mid-file and `curl -o` leaves a short MP3 that ffmpeg happily
+retags (211 KB "Bad Attraction", 340 KB "Dirtbag"), and archive.org connections reset under parallel
+load — compare every file's duration/byte size against the source listing and resume (`Range`) until
+it matches. When MusicBrainz is busy, `beet import -A -q` imports the verified tags as-is; the
+engine's `music-scan` (every :20/:50, heavy-job gated) registers the files in ≤30 minutes.

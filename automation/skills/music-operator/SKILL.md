@@ -119,6 +119,40 @@ ffmpeg -v error -y -i '/data/Music/_incoming/music-<id>.m4a' -c copy \
   report `YOUTUBE_COOKIES_STALE` (the owner must be signed in in Chrome). Never fake success.
 - One attempt per pick; no retries inside the run.
 
+## 5b. Owner-requested albums (direct album acquisition)
+
+When the owner names albums ("the first four from Metallica…"), deliver **complete albums as albums**
+— one folder per album under `/data/Music/<Artist>/<Album>/`, every track tagged — not singles. The
+full path (verified 2026-12-03, 14 albums / 125 tracks):
+
+1. **Write the album list down first** (release order, year, canonical track count) and dedupe against
+   `MusicArtist`/`MusicAlbum` read-only. Do not guess an album's identity from a search result title.
+2. **Source the whole album, then verify it before filing.** Two surfaces work here:
+   - **Artist's own site** (Brad Sucks: `bradsucks.net/releases/<slug>`): the release page links the
+     per-track MP3s (Squarespace CDN). Download with `curl --http1.1 -L` — the CDN resets HTTP/2
+     streams mid-file, so a plain `curl` leaves truncated tracks (verified: Bad Attraction 211 KB,
+     Dirtbag 340 KB) that still pass through ffmpeg. Retry with `--http1.1` and compare every file to
+     the release page's track durations; re-download any short file.
+   - **archive.org** full-album audio items (e.g. `<artist>-<album>-original-<year>-studio-recording`):
+     query `https://archive.org/advancedsearch.php?q=…&output=json`, then read
+     `https://archive.org/metadata/<identifier>` and check `metadata.title`/`creator` plus the per-track
+     `title`/`track` list against the canonical track list; download `https://archive.org/download/<id>/<file>`
+     (resume with `Range`, verify byte size equals the metadata `size`). **The Pirate Bay music swarms
+     are dead here** — a 320 kbps *Kill 'Em All* magnet sat at `Availability: None`, 0 peers after
+     start (2026-12-03 probe) — do not spend the run retrying them.
+3. **Tag before beets**, exactly like singles: strip a leading BOM from item titles, then write
+   `artist`, `albumartist`, `album`, `title`, `track=N/total`, `date`. Import the album folder with
+   `beet -c ~/.config/beets/config.yaml import -A -q <folder>` when MusicBrainz is unreachable/busy
+   (`-A` = no autotag, imports the verified tags as-is); otherwise normal `import -q` is fine. Files
+   land at `$albumartist/$album%aunique{}/$track - $title`; a file left in `_incoming` or at the
+   library root is **not** filed.
+4. **The engine registers them itself:** `music-scan` runs every :20/:50 (heavy-job gated), skips
+   `_incoming`/`_review`, and upserts from tags — expect the artist/albums in the TV music library
+   within 30 minutes. Never write the DB.
+5. **Receipts:** one line per album in `/config/music-ingest-receipts.jsonl` with
+   `videoId: "album-request:<identifier|site-slug>"`, `status: FILED`, the source, `tracks`, and the
+   final `path`; plus one run-summary line.
+
 ## 6. Receipts (required)
 
 - Per attempt: append to `/config/music-ingest-receipts.jsonl`

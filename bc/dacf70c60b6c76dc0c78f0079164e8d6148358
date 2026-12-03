@@ -1,0 +1,11 @@
+Track closeout: owner-requested albums (2026-12-03)
+
+Delivered 14 albums / 125 tracks at the owner's request (first four albums from Metallica, Megadeth and Iron Maiden; first two from Brad Sucks):
+- Metallica: Kill 'Em All (1983, 10), Ride the Lightning (1984, 8), Master of Puppets (1986, 8), ...And Justice for All (1988, 9)
+- Megadeth: Killing Is My Business... (1985, 8), Peace Sells... (1986, 8), So Far, So Good... So What! (1988, 8), Rust in Peace (1990, 9)
+- Iron Maiden: Iron Maiden (1980, 8), Killers (1981, 10), The Number of the Beast (1982, 8), Piece of Mind (1983, 9)
+- Brad Sucks: I Don't Know What I'm Doing (2003, 12), Out of It (2008, 10)
+
+Sources: archive.org full-album audio items (per-track MP3s, verified against the canonical track lists) for the twelve metal albums after the TPB music swarms tested dead (started 320 kbps magnet: Availability None, 0 peers); the official bradsucks.net release pages for the two Brad Sucks albums. Every file tagged artist/album/albumartist/title/track/date and filed by beets under /data/Music/<Artist>/<Album>/.
+Verification: ffprobe audit 125/125 tracks with correct tags/counts (the audit's only mismatch was the AJFA album tag written as '...And Justice for All' vs the folder's ellipsis); receipts 14 album lines + 1 summary in /config/music-ingest-receipts.jsonl; engine music-scan at 20:21 logged 'scanned 355, tracks 355, albums 41, artists 21, unreadable 0' and the DB now holds 14 albums / 125 tracks for the four artists. TV display not verified: the TV has been offline since 2026-11-29.
+Docs: music-operator skill section 5b + lessons-learned entry (27f8499f); this track archived.

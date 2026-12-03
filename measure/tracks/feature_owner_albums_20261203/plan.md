@@ -20,7 +20,7 @@ Spec: `spec.md`.
 
 ## Phase 3 — Verify and deliver
 
-- [ ] Task: Verify tags/paths with ffprobe, wait for the engine `music-scan` to register the albums,
-  write receipts (`/config/music-ingest-receipts.jsonl`) and report to the owner.
-- [ ] Task: Record the album-acquisition path in `automation/skills/music-operator/SKILL.md`; archive
-  the track.
+- [x] Task: Verify tags/paths with ffprobe, wait for the engine `music-scan` to register the albums,
+  write receipts (`/config/music-ingest-receipts.jsonl`) and report to the owner. — 27f8499f
+- [x] Task: Record the album-acquisition path in `automation/skills/music-operator/SKILL.md`; archive
+  the track. — 27f8499f

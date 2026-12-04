@@ -1,0 +1,11 @@
+Track closeout: TV home New-in rows + viewed-podcast retention (2026-12-05)
+
+Owner request: remove the redundant Movies/TV Shows home sections, replace them with 'New in movies/episodes/podcasts', auto-remove all viewed YouTube podcasts daily, and keep removing YouTube videos older than one week.
+
+Delivered:
+- Server: GET /api/media/library?type=episode returns filed episodes newest-first (order by MediaFileVariant.createdAt, one row per episode) with seriesId/seriesTitle/seasonNumber/episodeNumber/poster/backdrop; GET /api/youtube/latest?podcast=1 filters to podcast-shaped subscriptions (options.podcast===true || keepLatest>=1) via isPodcastSource(); retentionEligible gains an isPodcast rule so a viewed podcast episode is quarantined on the daily 05:45 pass regardless of watchedAt, while the watched+7d rule is unchanged for every other subscription. Wiring is in runRetention (subscription options → podcast id set → planYoutubeRetention) and pinned by YoutubeAutomation.retention.test.ts (viewed podcast leaves, viewed plain sub stays, unwatched podcast stays), plus route/service tests.
+- TV client: Movies/TV Shows rows and their providers removed; New in Movies (recently added cards), New in Episodes (series · SxxExx subtitle) and New in Podcasts (channel · age, opening the shared openYoutubePlayback). LibraryItem carries the episode context; api_client getYoutubeLatest({podcast}); prewarm/resume provider list updated.
+- Tests: full client suite green (632+), server touched suites 68 green, tsc and flutter analyze clean.
+- Device verification caught a real defect: the first APK (1.4.3/161) rendered episode cards without the SxxExx line because LibraryItem.fromJson ignored the new fields. Fixed with a model test and a HomeScreen widget test (e5f15acd); final APK 1.4.5/163 published, installed and HOME re-asserted (screenshot shows the three New in rows and no Movies/TV Shows rows).
+- Engine reloaded at idle to serve the new routes (health 200; /api/media/library?type=episode returned 400 recent episodes, /api/youtube/latest?podcast=1 returned the three RCP podcast episodes). Retention wiring test uses a real in-memory schema.
+- 1.4.3/161 and 1.4.4/162 were intermediate builds; the owner-facing state is 1.4.5/163. No podcast videos are watched right now, so the next daily pass will have no candidates until one is viewed.

@@ -144,6 +144,14 @@ export interface RetentionCandidate {
   source: 'SUBSCRIPTION' | 'IMPORT' | string;
 }
 
+/** True when a subscription is podcast-shaped (explicit podcast mode or a keep window). */
+export function isPodcastSource(options: unknown): boolean {
+  if (options === null || typeof options !== 'object') return false;
+  const record = options as { podcast?: unknown; keepLatest?: unknown };
+  const keep = Number(record.keepLatest);
+  return record.podcast === true || (Number.isFinite(keep) && keep >= 1);
+}
+
 /**
  * Retention eligibility for YouTube (track feature_youtube_library_20261107, Phase 3).
  *
@@ -155,9 +163,14 @@ export function retentionEligible(
   video: RetentionCandidate,
   now: Date,
   retentionDays = 7,
+  isPodcast = false,
 ): boolean {
   if (video.source !== 'SUBSCRIPTION') return false;
-  if (!video.isWatched || video.watchedAt === null) return false;
+  if (!video.isWatched) return false;
+  // Podcasts are consumed once: the daily pass retires a viewed podcast immediately, while the
+  // watched-at+window rule keeps applying to every other subscription (owner request 2026-12-05).
+  if (isPodcast) return true;
+  if (video.watchedAt === null) return false;
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
   return video.watchedAt.getTime() <= cutoff.getTime();
 }

@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { and, desc, eq } from 'drizzle-orm';
+import * as schema from '../../db/schema';
 import {
   ConflictError,
   InternalError,
@@ -83,6 +85,71 @@ export function registerMediaRoutes(
     const allowedSortFields = ['title', 'year', 'added'];
     const sortBy = sanitizeSort(pagination.sortBy, 'title', allowedSortFields);
     const sortDir = pagination.sortDir ?? 'asc';
+
+    // "New in episodes" (owner request 2026-12-05): the most recently FILED episodes, newest first,
+    // with the series context the home card needs. Ordered by the file-variant timestamp because
+    // Episode has no library-added column; one row per episode even if it has several variants.
+    if (typeFilter === 'episode') {
+      const drizzle = (deps.prisma as any).drizzle;
+      if (typeof drizzle?.select !== 'function') {
+        throw new InternalError('Database is not configured');
+      }
+      const rows = await drizzle
+        .select({
+          id: schema.episodes.id,
+          title: schema.episodes.title,
+          overview: schema.episodes.overview,
+          seriesId: schema.series.id,
+          seriesTitle: schema.series.title,
+          seasonNumber: schema.episodes.seasonNumber,
+          episodeNumber: schema.episodes.episodeNumber,
+          posterUrl: schema.series.posterUrl,
+          backdropUrl: schema.series.backdropUrl,
+          added: schema.mediaFileVariants.createdAt,
+        })
+        .from(schema.episodes)
+        .innerJoin(schema.series, eq(schema.series.id, schema.episodes.seriesId))
+        .innerJoin(
+          schema.mediaFileVariants,
+          and(
+            eq(schema.mediaFileVariants.episodeId, schema.episodes.id),
+            eq(schema.mediaFileVariants.mediaType, 'EPISODE'),
+          ),
+        )
+        .where(eq(schema.mediaFileVariants.mediaType, 'EPISODE'))
+        .orderBy(desc(schema.mediaFileVariants.createdAt))
+        .limit(Math.max(400, pagination.page * pagination.pageSize + 100));
+
+      const seen = new Set<number>();
+      const episodes: any[] = [];
+      for (const row of rows as Array<Record<string, any>>) {
+        const id = Number(row.id);
+        if (!Number.isFinite(id) || seen.has(id)) continue;
+        seen.add(id);
+        episodes.push({
+          id,
+          title: row.title,
+          year: null,
+          posterUrl: row.posterUrl ?? null,
+          backdropUrl: row.backdropUrl ?? row.posterUrl ?? null,
+          overview: row.overview ?? null,
+          added: row.added ?? null,
+          status: null,
+          monitored: true,
+          type: 'episode' as const,
+          seriesId: row.seriesId,
+          seriesTitle: row.seriesTitle,
+          seasonNumber: row.seasonNumber,
+          episodeNumber: row.episodeNumber,
+        });
+      }
+      const pagedEpisodes = paginateArray(episodes, pagination.page, pagination.pageSize);
+      return sendPaginatedSuccess(reply, pagedEpisodes.items, {
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+        totalCount: pagedEpisodes.totalCount,
+      });
+    }
 
     let movies: any[] = [];
     let series: any[] = [];

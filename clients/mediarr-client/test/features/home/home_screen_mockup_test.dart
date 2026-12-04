@@ -32,8 +32,9 @@ void main() {
                 year: 1999,
               ),
             ]),
-        homeMoviesProvider.overrideWith((ref) async => const []),
-        homeSeriesProvider.overrideWith((ref) async => const []),
+        newMoviesProvider.overrideWith((ref) async => const []),
+        newEpisodesProvider.overrideWith((ref) async => const []),
+        newPodcastsProvider.overrideWith((ref) async => const []),
         seeAllItemsProvider.overrideWith((ref) async => const []),
         ...overrides,
       ],
@@ -328,8 +329,8 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -800));
     await tester.pumpAndSettle();
 
-    expect(find.text('See All'), findsNWidgets(3),
-        reason: 'FR-4: Recently Added, Movies, and TV Shows rows.');
+    expect(find.text('See All'), findsNWidgets(4),
+        reason: 'FR-4: Recently Added and the three New in rows.');
 
     await tester.drag(find.byType(ListView).first, const Offset(0, 800));
     await tester.pumpAndSettle();

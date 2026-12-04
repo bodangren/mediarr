@@ -23,8 +23,9 @@ void main() {
           // client and leaves a timeout timer pending when the test tree is disposed.
           nextUpProvider.overrideWith((ref) async => const <NextUpItem>[]),
           recentlyAddedProvider.overrideWith((ref) async => throw Exception('boom')),
-          homeMoviesProvider.overrideWith((ref) async => const []),
-          homeSeriesProvider.overrideWith((ref) async => const []),
+          newMoviesProvider.overrideWith((ref) async => const []),
+          newEpisodesProvider.overrideWith((ref) async => const []),
+          newPodcastsProvider.overrideWith((ref) async => const []),
         ],
         child: MaterialApp(theme: mediarrDarkTheme, home: const HomeScreen()),
       ),

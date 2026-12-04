@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/app_router.dart';
+import '../../shared/models/youtube_video.dart';
+import '../../shared/services/api_client.dart';
 import 'playback_queue.dart';
 import 'playback_screen.dart' as ps;
 
@@ -57,6 +59,42 @@ Future<void> openFullscreenPlayback(
         mediaType: mediaType,
         queue: queue,
         resumeFrom: resumeFrom,
+      ),
+    ),
+  );
+}
+
+/// Opens the shared player for a YouTube video.
+///
+/// Progress is NOT written to movie/episode storage: the YouTube library has its own retention
+/// semantics, so it reports to the YouTube progress endpoint. [queue] is the ordered list the
+/// caller is showing, so autoplay/next move through it.
+void openYoutubePlayback(
+  BuildContext context, {
+  required MediarrApiClient client,
+  required YoutubeVideo video,
+  List<YoutubeVideo> queue = const [],
+}) {
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ps.PlaybackScreen(
+        streamUrl: client.youtubeStreamUrl(video.id),
+        title: video.title,
+        mediaId: video.id,
+        mediaType: 'youtube',
+        youtubeQueue: queue.isEmpty
+            ? const []
+            : buildYoutubeQueue(queue, startVideoId: video.id),
+        progressReporter: ({
+          required int mediaId,
+          required String type,
+          required int positionSeconds,
+          required int durationSeconds,
+        }) => client.reportYoutubeProgress(
+          videoId: mediaId,
+          positionSeconds: positionSeconds,
+          durationSeconds: durationSeconds,
+        ),
       ),
     ),
   );

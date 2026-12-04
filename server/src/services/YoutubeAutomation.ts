@@ -3,6 +3,7 @@ import pathPosix from 'node:path/posix';
 import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { planYoutubeRetention, runYoutubeRetention } from './YoutubeRetentionService';
+import { isPodcastSource } from './YoutubeLibrary';
 import { YoutubeFeedPoller, type PollResult } from './YoutubeFeedPoller';
 import { YoutubeDownloadService, type DownloadResult } from './YoutubeDownloadService';
 
@@ -49,14 +50,26 @@ export async function runRetention(
       isWatched: schema.youtubeVideos.isWatched,
       watchedAt: schema.youtubeVideos.watchedAt,
       source: schema.youtubeVideos.source,
+      subscriptionId: schema.youtubeVideos.subscriptionId,
     })
     .from(schema.youtubeVideos)
     .where(eq(schema.youtubeVideos.status, 'AVAILABLE'));
+
+  // Owner request 2026-12-05: a viewed podcast episode leaves on the daily pass, not after a week.
+  const subscriptions = await drizzle
+    .select({ id: schema.youtubeSubscriptions.id, options: schema.youtubeSubscriptions.options })
+    .from(schema.youtubeSubscriptions);
+  const podcastSubscriptionIds = new Set<number>(
+    (subscriptions as Array<{ id: number; options: unknown }>)
+      .filter((row) => isPodcastSource(row.options))
+      .map((row) => Number(row.id)),
+  );
 
   const plan = planYoutubeRetention(rows, {
     mediaRoot: options.mediaRoot,
     quarantineRoot: options.quarantineRoot,
     retentionDays: days,
+    podcastSubscriptionIds,
   });
   const outcome = await runYoutubeRetention(plan, {
     io: {

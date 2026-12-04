@@ -10,7 +10,7 @@ import 'package:mediarr_client/shared/services/api_client.dart';
 /// Widget tests for the Netflix-style HomeScreen (FR-11).
 ///
 /// Layout: hero banner (real media item) + horizontal rows (Continue Watching,
-/// Recently Added, Movies, TV Shows). Recently Added fetches real media via
+/// Recently Added, New in Movies / Episodes / Podcasts). Recently Added fetches real media via
 /// `/api/media/library?sortBy=added&sortDir=desc`, NOT the activity log.
 void main() {
   group('HomeScreen', () {
@@ -23,8 +23,9 @@ void main() {
           // Override upcomingProvider for any leftover callers.
           upcomingProvider.overrideWith((ref) async => const []),
           recentlyAddedProvider.overrideWith((ref) async => const <LibraryItem>[]),
-          homeMoviesProvider.overrideWith((ref) async => const []),
-          homeSeriesProvider.overrideWith((ref) async => const []),
+          newMoviesProvider.overrideWith((ref) async => const []),
+          newEpisodesProvider.overrideWith((ref) async => const []),
+          newPodcastsProvider.overrideWith((ref) async => const []),
           ...overrides,
         ],
       );
@@ -58,8 +59,9 @@ void main() {
           reason:
               'Empty Continue Watching row is hidden (it returns SizedBox.shrink).');
       expect(find.text('Recently Added'), findsOneWidget);
-      expect(find.text('Movies'), findsOneWidget);
-      expect(find.text('TV Shows'), findsOneWidget);
+      expect(find.text('New in Movies'), findsOneWidget);
+      expect(find.text('New in Episodes'), findsOneWidget);
+      expect(find.text('New in Podcasts'), findsOneWidget);
     });
 
     testWidgets('renders continue watching items when present', (tester) async {

@@ -137,6 +137,49 @@ describe('GET /api/media/library', () => {
     expect(body.data[0].type).toBe('series');
   });
 
+  it('returns recently filed episodes with series context for type=episode', async () => {
+    const rows = [
+      {
+        id: 10, title: 'Ozymandias', overview: 'Finale', seriesId: 5, seriesTitle: 'Breaking Bad',
+        seasonNumber: 5, episodeNumber: 14, posterUrl: 'https://example.com/bb.jpg',
+        backdropUrl: 'https://example.com/bb-back.jpg', added: new Date('2026-12-01T10:00:00Z'),
+      },
+      {
+        id: 9, title: 'Granite State', overview: null, seriesId: 5, seriesTitle: 'Breaking Bad',
+        seasonNumber: 5, episodeNumber: 15, posterUrl: 'https://example.com/bb.jpg',
+        backdropUrl: null, added: new Date('2026-11-30T10:00:00Z'),
+      },
+    ];
+    const limit = vi.fn().mockResolvedValue(rows);
+    const orderBy = vi.fn().mockReturnValue({ limit });
+    const where = vi.fn().mockReturnValue({ orderBy });
+    const secondJoin = vi.fn().mockReturnValue({ where });
+    const firstJoin = vi.fn().mockReturnValue({ innerJoin: secondJoin });
+    const from = vi.fn().mockReturnValue({ innerJoin: firstJoin });
+    prismaMock.drizzle = { select: vi.fn().mockReturnValue({ from }) };
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/media/library?type=episode',
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.body);
+    expect(body.data).toHaveLength(2);
+    expect(body.data[0]).toMatchObject({
+      id: 10,
+      type: 'episode',
+      title: 'Ozymandias',
+      seriesId: 5,
+      seriesTitle: 'Breaking Bad',
+      seasonNumber: 5,
+      episodeNumber: 14,
+      posterUrl: 'https://example.com/bb.jpg',
+    });
+    expect(body.data[1]).toMatchObject({ id: 9, backdropUrl: 'https://example.com/bb.jpg' });
+    expect(body.meta.totalCount).toBe(2);
+  });
+
   it('sorts by title ascending', async () => {
     prismaMock.movie.findMany.mockResolvedValue([
       { id: 1, title: 'Z Movie', year: 2020, posterUrl: null, added: new Date(), status: 'released', monitored: true },

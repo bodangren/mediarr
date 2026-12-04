@@ -14,6 +14,9 @@ class LibraryItem {
     this.added,
     this.overview,
     this.subtitleAvailability,
+    this.seriesTitle,
+    this.seasonNumber,
+    this.episodeNumber,
   });
 
   final int id;
@@ -33,6 +36,11 @@ class LibraryItem {
   /// omits it (`/api/media/library` does today). A null value means "unknown",
   /// so a badge must be hidden rather than rendered as missing.
   final SubtitleAvailability? subtitleAvailability;
+
+  /// Episode-only context from the `type=episode` library feed (owner home rows 2026-12-05).
+  final String? seriesTitle;
+  final int? seasonNumber;
+  final int? episodeNumber;
 
   factory LibraryItem.fromJson(Map<String, dynamic> json) {
     return LibraryItem(

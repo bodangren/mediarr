@@ -4,7 +4,7 @@ import pathPosix from 'node:path/posix';
 import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gte, inArray, like, or, sql } from 'drizzle-orm';
 import * as schema from '../../db/schema';
-import { applyYoutubeProgress, parseSubscriptionUrl, retentionEligible } from '../../services/YoutubeLibrary';
+import { applyYoutubeProgress, isPodcastSource, parseSubscriptionUrl, retentionEligible } from '../../services/YoutubeLibrary';
 import { restoreYoutubeRetention } from '../../services/YoutubeRetentionService';
 import { downloadFailureRetryAt, downloadPending, podcastQueueCap, pollAllSubscriptions, pullWindowDays, readRetentionReceipts, runRetention } from '../../services/YoutubeAutomation';
 import { importYoutubeArchive } from '../../services/YoutubeArchiveImporter';
@@ -414,8 +414,24 @@ export function registerYoutubeRoutes(app: FastifyInstance, deps: ApiDependencie
    * count inside the 24-hour window so the TV can head a "Latest" row with "Today · 3".
    */
   app.get('/api/youtube/latest', async (request, reply) => {
-    const query = (request.query ?? {}) as { limit?: string };
+    const query = (request.query ?? {}) as { limit?: string; podcast?: string };
     const limit = Math.max(1, Math.min(50, Number.parseInt(String(query.limit ?? '12'), 10) || 12));
+    const podcastOnly = query.podcast === '1' || query.podcast === 'true';
+    let where = eq(schema.youtubeVideos.status, 'AVAILABLE');
+    if (podcastOnly) {
+      // Podcast surface only (owner request 2026-12-05): "New in Podcasts" on the TV home
+      // must not mix in the coding-channel archive or other plain subscriptions.
+      const subscriptions = await drizzle
+        .select({ id: schema.youtubeSubscriptions.id, options: schema.youtubeSubscriptions.options })
+        .from(schema.youtubeSubscriptions);
+      const podcastIds = (subscriptions as Array<{ id: number; options: unknown }>)
+        .filter((row) => isPodcastSource(row.options))
+        .map((row) => Number(row.id));
+      if (podcastIds.length === 0) {
+        return sendSuccess(reply, { items: [], count: 0, newCount: 0 });
+      }
+      where = and(where, inArray(schema.youtubeVideos.subscriptionId, podcastIds))!;
+    }
     const rows = await drizzle
       .select({
         id: schema.youtubeVideos.id,
@@ -428,7 +444,7 @@ export function registerYoutubeRoutes(app: FastifyInstance, deps: ApiDependencie
         position: schema.youtubeVideos.position,
       })
       .from(schema.youtubeVideos)
-      .where(eq(schema.youtubeVideos.status, 'AVAILABLE'))
+      .where(where)
       .orderBy(desc(schema.youtubeVideos.publishedAt))
       .limit(limit);
     const items = sortByPublishedDesc(rows as Array<typeof rows[number] & { publishedAt: Date | null }>)

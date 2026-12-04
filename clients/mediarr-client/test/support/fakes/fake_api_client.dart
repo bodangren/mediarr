@@ -74,7 +74,7 @@ class FakeMediarrApiClient extends MediarrApiClient {
   Future<YoutubeQueueSummary?> getYoutubeQueue() async => youtubeQueueReturn;
 
   @override
-  Future<YoutubeLatestPage> getYoutubeLatest({int limit = 8}) async => youtubeLatestReturn;
+  Future<YoutubeLatestPage> getYoutubeLatest({int limit = 8, bool podcast = false}) async => youtubeLatestReturn;
   FakeMediarrApiClient() : super();
 
   // --- Test-controllable returns ---

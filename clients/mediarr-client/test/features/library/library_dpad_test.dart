@@ -49,12 +49,9 @@ List<Override> _overrides() => [
       recentlyAddedProvider.overrideWith((ref) async => const [
             LibraryItem(id: 22, title: 'The Matrix', type: 'movie', year: 1999),
           ]),
-      homeMoviesProvider.overrideWith((ref) async => const [
-            Movie(id: 31, title: 'Inception', year: 2010),
-          ]),
-      homeSeriesProvider.overrideWith((ref) async => const [
-            Series(id: 41, title: 'Severance', year: 2022),
-          ]),
+      newMoviesProvider.overrideWith((ref) async => const []),
+      newEpisodesProvider.overrideWith((ref) async => const []),
+      newPodcastsProvider.overrideWith((ref) async => const []),
       moviesProvider.overrideWith((ref) async => const [
             Movie(id: 31, title: 'The Matrix', year: 1999),
             Movie(id: 32, title: 'Inception', year: 2010),

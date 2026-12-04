@@ -56,8 +56,9 @@ List<Override> _overrides() => [
               episodeTitle: 'Salute Your Morts',
             ),
           ]),
-      homeMoviesProvider.overrideWith((ref) async => _movies()),
-      homeSeriesProvider.overrideWith((ref) async => _series()),
+      newMoviesProvider.overrideWith((ref) async => const []),
+      newEpisodesProvider.overrideWith((ref) async => const []),
+      newPodcastsProvider.overrideWith((ref) async => const []),
       recentlyAddedProvider.overrideWith((ref) async => [
             LibraryItem(id: 1, title: 'Movie 1', type: 'movie', year: 1999),
           ]),

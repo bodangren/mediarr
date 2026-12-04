@@ -81,8 +81,9 @@ void main() {
           continueWatchingProvider.overrideWith((ref) async => const []),
           upcomingProvider.overrideWith((ref) async => const []),
           recentlyAddedProvider.overrideWith((ref) async => const []),
-          homeMoviesProvider.overrideWith((ref) async => const <Movie>[]),
-          homeSeriesProvider.overrideWith((ref) async => const <Series>[]),
+          newMoviesProvider.overrideWith((ref) async => const []),
+          newEpisodesProvider.overrideWith((ref) async => const []),
+          newPodcastsProvider.overrideWith((ref) async => const []),
           moviesProvider.overrideWith((ref) async => const <Movie>[]),
           seriesListProvider.overrideWith((ref) async => const <Series>[]),
           ...overrides,
@@ -112,7 +113,7 @@ void main() {
       // Netflix layout: row headers instead of an "Upcoming" standalone row.
       expect(find.text('Recently Added'), findsOneWidget);
       expect(find.text('Movies'), findsWidgets);
-      expect(find.text('TV Shows'), findsOneWidget);
+      expect(find.text('New in Episodes'), findsOneWidget);
     });
 
     testWidgets('home renders at the initial route (was calendar; route removed in Phase 4b)', (tester) async {

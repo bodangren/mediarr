@@ -51,6 +51,25 @@ describe('planYoutubeRetention', () => {
     expect(plan.plan.skipped).toEqual([]);
   });
 
+  it('retires a viewed podcast episode regardless of watched age', () => {
+    const podcastVideo = {
+      id: 4,
+      path: '/data/Youtube/Podcast/Fresh episode [ddddddddddd].mp4',
+      isWatched: true,
+      watchedAt: daysAgo(1),
+      source: 'SUBSCRIPTION',
+      subscriptionId: 7,
+    };
+    const plainFresh = { ...podcastVideo, id: 5, path: '/data/Youtube/Channel/Fresh [eeeeeeeeeee].mp4', subscriptionId: 8 };
+    const plan = planYoutubeRetention([watchedOld, watchedFresh, archived, podcastVideo, plainFresh], {
+      mediaRoot: '/data/Youtube',
+      quarantineRoot: '/data/Youtube/_quarantine',
+      now: NOW,
+      podcastSubscriptionIds: new Set([7]),
+    });
+    expect(plan.videos.map((video) => video.id)).toEqual([1, 4]);
+  });
+
   it('respects a custom window', () => {
     const plan = planYoutubeRetention([watchedOld, watchedFresh], {
       mediaRoot: '/data/Youtube',

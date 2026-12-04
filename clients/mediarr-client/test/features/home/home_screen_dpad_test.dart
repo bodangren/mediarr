@@ -30,6 +30,7 @@ const _continueWatching = 'Rick and Morty';
 const _recentFirst = 'The Matrix';
 const _moviesFirst = 'Inception';
 const _seriesFirst = 'Severance';
+const _episodesFirst = 'The Bad Guys';
 
 List<Override> _overrides(FakeMediarrApiClient api) => [
       apiClientProvider.overrideWith((ref) => api),
@@ -53,13 +54,21 @@ List<Override> _overrides(FakeMediarrApiClient api) => [
             LibraryItem(id: 22, title: _recentFirst, type: 'movie', year: 1999),
             LibraryItem(id: 21, title: 'Rick and Morty', type: 'series', year: 2025),
           ]),
-      homeMoviesProvider.overrideWith((ref) async => const [
-            Movie(id: 31, title: _moviesFirst, year: 2010),
-            Movie(id: 32, title: 'Heat', year: 1995),
+      newMoviesProvider.overrideWith((ref) async => const [
+            LibraryItem(id: 31, title: _moviesFirst, type: 'movie', year: 2010),
+            LibraryItem(id: 32, title: 'Heat', type: 'movie', year: 1995),
           ]),
-      homeSeriesProvider.overrideWith((ref) async => const [
-            Series(id: 41, title: _seriesFirst, year: 2022),
+      newEpisodesProvider.overrideWith((ref) async => const [
+            LibraryItem(
+              id: 41,
+              title: _episodesFirst,
+              type: 'episode',
+              seriesTitle: _seriesFirst,
+              seasonNumber: 1,
+              episodeNumber: 1,
+            ),
           ]),
+      newPodcastsProvider.overrideWith((ref) async => const []),
       moviesProvider.overrideWith((ref) async => const [
             Movie(id: 31, title: _moviesFirst, year: 2010),
           ]),
@@ -123,7 +132,7 @@ void main() {
   });
 
   testWidgets(
-      'Down walks Continue Watching -> Recently Added -> Movies -> TV Shows, '
+      'Down walks Continue Watching -> Recently Added -> New in Movies -> New in Episodes, '
       'and every stop is a visible control', (tester) async {
     await _pumpShell(tester, FakeMediarrApiClient());
 
@@ -141,7 +150,7 @@ void main() {
 
     await pressDpad(tester, LogicalKeyboardKey.arrowDown);
     expectVisibleFocus('down 4');
-    expect(focusedText(), contains(_seriesFirst));
+    expect(focusedText(), contains(_episodesFirst));
   });
 
   testWidgets('Select on a Recently Added poster opens it, and the detail '
@@ -256,22 +265,16 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('Select on a Series poster opens its detail screen',
+  testWidgets('New in Episodes row is D-pad reachable and its card is visible',
       (tester) async {
-    final api = FakeMediarrApiClient()
-      ..getSeriesByIdReturn = const Series(id: 41, title: _seriesFirst, year: 2022)
-      ..getSeriesDetailReturn = const Series(id: 41, title: _seriesFirst, year: 2022);
-    await _pumpShell(tester, api);
+    await _pumpShell(tester, FakeMediarrApiClient());
 
     for (var i = 0; i < 4; i++) {
       await pressDpad(tester, LogicalKeyboardKey.arrowDown);
     }
-    expect(focusedText(), contains(_seriesFirst));
-
-    await pressDpad(tester, LogicalKeyboardKey.select);
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SeriesDetailScreen), findsOneWidget);
+    expectVisibleFocus('episodes row');
+    expect(focusedText(), contains(_episodesFirst));
+    expect(focusedText(), contains(_seriesFirst), reason: 'The card names its series.');
   });
 
   testWidgets('Select on the hero Details pill opens the detail screen, not playback',
@@ -317,8 +320,9 @@ void main() {
       recentlyAddedProvider.overrideWith((ref) async => const [
             LibraryItem(id: 99, title: 'Brand New Show', type: 'series', year: 2026),
           ]),
-      homeMoviesProvider.overrideWith((ref) async => const []),
-      homeSeriesProvider.overrideWith((ref) async => const []),
+      newMoviesProvider.overrideWith((ref) async => const []),
+      newEpisodesProvider.overrideWith((ref) async => const []),
+      newPodcastsProvider.overrideWith((ref) async => const []),
     ]);
     addTearDown(container.dispose);
 

@@ -45,6 +45,22 @@ function insertVideo(
   return row.id;
 }
 
+function insertSubscription(
+  db: Db,
+  options: Record<string, unknown>,
+): number {
+  counter += 1;
+  const row = db.insert(schema.youtubeSubscriptions).values({
+    kind: 'CHANNEL',
+    url: `https://www.youtube.com/@latest-test-${counter}`,
+    externalId: `latest-test-${counter}`,
+    title: `Source ${counter}`,
+    options,
+  }).returning({ id: schema.youtubeSubscriptions.id }).get();
+  if (!row) throw new Error('subscription insert failed');
+  return row.id;
+}
+
 describe('GET /api/youtube/latest', () => {
   let db: Db;
   let app: FastifyInstance;
@@ -106,5 +122,31 @@ describe('GET /api/youtube/latest', () => {
       newCount: 0,
     });
     await emptyApp.close();
+  });
+
+  it('filters to podcast-shaped sources when podcast=1', async () => {
+    const podcastId = insertSubscription(db, { podcast: true, keepLatest: 3 });
+    const keepLatestId = insertSubscription(db, { keepLatest: 2 });
+    const plainId = insertSubscription(db, {});
+    insertVideo(db, { title: 'Podcast new', subscriptionId: podcastId, publishedAt: hoursAgo(1) });
+    insertVideo(db, { title: 'Podcast older', subscriptionId: podcastId, publishedAt: hoursAgo(40) });
+    insertVideo(db, { title: 'Keep-latest source', subscriptionId: keepLatestId, publishedAt: hoursAgo(2) });
+    insertVideo(db, { title: 'Plain channel', subscriptionId: plainId, publishedAt: hoursAgo(3) });
+    insertVideo(db, { title: 'Archive import', subscriptionId: null, publishedAt: hoursAgo(4) });
+
+    const response = await app.inject({ method: 'GET', url: '/api/youtube/latest?podcast=1&limit=20' });
+    expect(response.statusCode).toBe(200);
+    const titles = (response.json() as { data: { items: Array<{ title: string }> } }).data.items
+      .map((item) => item.title);
+    expect(titles).toEqual(['Podcast new', 'Keep-latest source', 'Podcast older']);
+  });
+
+  it('returns an empty podcast list when no source is podcast-shaped', async () => {
+    insertSubscription(db, {});
+    insertVideo(db, { title: 'Just a channel', publishedAt: hoursAgo(1) });
+
+    const response = await app.inject({ method: 'GET', url: '/api/youtube/latest?podcast=1' });
+    expect(response.statusCode).toBe(200);
+    expect((response.json() as { data: { items: unknown[] } }).data.items).toEqual([]);
   });
 });

@@ -135,6 +135,14 @@ describe('retentionEligible', () => {
     expect(retentionEligible(watched(3), now, 1)).toBe(true);
     expect(retentionEligible(watched(3), now, 30)).toBe(false);
   });
+
+  it('retires a viewed podcast episode on the daily pass regardless of age', () => {
+    expect(retentionEligible(watched(0), now, 7, true)).toBe(true);
+    expect(retentionEligible(watched(2), now, 7, true)).toBe(true);
+    expect(retentionEligible(watched(30), now, 7, true)).toBe(true);
+    expect(retentionEligible({ isWatched: false, watchedAt: null, source: 'SUBSCRIPTION' }, now, 7, true)).toBe(false);
+    expect(retentionEligible({ ...watched(30), source: 'IMPORT' }, now, 7, true)).toBe(false);
+  });
 });
 
 describe('queueNewVideos', () => {

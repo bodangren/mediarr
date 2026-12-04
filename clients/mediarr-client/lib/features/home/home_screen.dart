@@ -10,6 +10,7 @@ import '../../shared/widgets/poster_card.dart';
 import '../../core/widgets/netflix_scaffold.dart';
 import '../playback/playback_queue.dart';
 import '../../shared/models/library_item.dart';
+import '../../shared/models/youtube_video.dart';
 import '../../shared/models/movie.dart';
 import '../../shared/models/series.dart';
 import '../../shared/services/api_client.dart';
@@ -45,16 +46,38 @@ final recentlyAddedProvider = FutureProvider<List<LibraryItem>>((ref) async {
   return result.items;
 });
 
-/// Provider for the Movies row on the home screen.
-final homeMoviesProvider = FutureProvider<List<Movie>>((ref) async {
+/// Newest movies for the "New in Movies" row (library-added time, newest first).
+final newMoviesProvider = FutureProvider<List<LibraryItem>>((ref) async {
   final client = ref.read(apiClientProvider.notifier);
-  return client.getMovies();
+  final result = await client.getLibrary(
+    type: 'movie',
+    sortBy: 'added',
+    sortDir: 'desc',
+    pageSize: 12,
+  );
+  return result.items;
 });
 
-/// Provider for the TV Shows row on the home screen.
-final homeSeriesProvider = FutureProvider<List<Series>>((ref) async {
+/// Newest FILED episodes for the "New in Episodes" row (file time, newest first).
+///
+/// The episode feed is a separate `/api/media/library?type=episode` query from 2026-12-05; it carries
+/// the series context the card needs instead of mixing into the movie/series library list.
+final newEpisodesProvider = FutureProvider<List<LibraryItem>>((ref) async {
   final client = ref.read(apiClientProvider.notifier);
-  return client.getSeries();
+  final result = await client.getLibrary(
+    type: 'episode',
+    sortBy: 'added',
+    sortDir: 'desc',
+    pageSize: 12,
+  );
+  return result.items;
+});
+
+/// Newest episodes from podcast-shaped YouTube sources for the "New in Podcasts" row.
+final newPodcastsProvider = FutureProvider<List<YoutubeVideo>>((ref) async {
+  final client = ref.read(apiClientProvider.notifier);
+  final page = await client.getYoutubeLatest(limit: 12, podcast: true);
+  return page.items;
 });
 
 /// Provider for the featured movie behind the hero (FR-2).
@@ -140,8 +163,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final continueWatchingAsync = ref.watch(continueWatchingProvider);
     final nextUpAsync = ref.watch(nextUpProvider);
     final recentlyAddedAsync = ref.watch(recentlyAddedProvider);
-    final moviesAsync = ref.watch(homeMoviesProvider);
-    final seriesAsync = ref.watch(homeSeriesProvider);
+    final newMoviesAsync = ref.watch(newMoviesProvider);
+    final newEpisodesAsync = ref.watch(newEpisodesProvider);
+    final newPodcastsAsync = ref.watch(newPodcastsProvider);
 
     // Phase 4b follow-up: the hero now shows a real media item. We prefer a
     // continue-watching entry (so Play resumes); otherwise the first
@@ -152,6 +176,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final nextUp = nextUpAsync.dataOrNull ?? const <NextUpItem>[];
     final recentlyAdded =
         recentlyAddedAsync.dataOrNull ?? const <LibraryItem>[];
+    final newMovies = newMoviesAsync.dataOrNull ?? const <LibraryItem>[];
+    final newEpisodes =
+        newEpisodesAsync.dataOrNull ?? const <LibraryItem>[];
+    final newPodcasts =
+        newPodcastsAsync.dataOrNull ?? const <YoutubeVideo>[];
     final _HeroItem? recentItem = _selectHeroItem(
       continueWatching,
       recentlyAdded,
@@ -180,8 +209,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final homeError =
         continueWatchingAsync.error ??
         recentlyAddedAsync.error ??
-        moviesAsync.error ??
-        seriesAsync.error;
+        newMoviesAsync.error ??
+        newEpisodesAsync.error ??
+        newPodcastsAsync.error;
 
     return NetflixScaffold(
       child: Container(
@@ -221,8 +251,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       onSelect: () {
                         ref.invalidate(continueWatchingProvider);
                         ref.invalidate(recentlyAddedProvider);
-                        ref.invalidate(homeMoviesProvider);
-                        ref.invalidate(homeSeriesProvider);
+                        ref.invalidate(newMoviesProvider);
+                        ref.invalidate(newEpisodesProvider);
+                        ref.invalidate(newPodcastsProvider);
                       },
                       borderRadius: 8,
                       child: Container(
@@ -276,20 +307,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
             const SizedBox(height: 12),
             _RowSection(
-              title: 'Movies',
+              title: 'New in Movies',
               onSeeAll: () => context.go(AppRoutes.movies),
-              child: _MoviePosterRow(
-                moviesAsync: moviesAsync,
-                onOpen: (m) => _openMovie(context, m),
+              child: _RecentlyAddedRow(
+                items: newMovies,
+                emptyLabel: 'No new movies',
+                onOpen: (item) => _openLibraryItem(context, ref, item),
               ),
             ),
             const SizedBox(height: 12),
             _RowSection(
-              title: 'TV Shows',
+              title: 'New in Episodes',
               onSeeAll: () => context.go(AppRoutes.series),
-              child: _SeriesPosterRow(
-                seriesAsync: seriesAsync,
-                onOpen: (s) => _openSeries(context, s),
+              child: _EpisodeRow(
+                items: newEpisodes,
+                onOpen: (item) => _openLibraryItem(context, ref, item),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _RowSection(
+              title: 'New in Podcasts',
+              onSeeAll: () => context.go(AppRoutes.youtube),
+              child: _PodcastRow(
+                items: newPodcasts,
+                baseUrl: ref.read(apiClientProvider).baseUrl ?? '',
+                onOpen: (video) => openYoutubePlayback(
+                  context,
+                  client: ref.read(apiClientProvider.notifier),
+                  video: video,
+                  queue: newPodcasts,
+                ),
               ),
             ),
             const SizedBox(height: 32),
@@ -487,18 +534,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  void _openMovie(BuildContext context, Movie movie) {
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push(MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)));
-  }
-
-  void _openSeries(BuildContext context, Series series) {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
-    );
-  }
 }
 
 /// Section header + horizontally scrollable row.
@@ -1027,19 +1062,24 @@ class _HeroActionPill extends StatelessWidget {
 }
 
 class _RecentlyAddedRow extends StatelessWidget {
-  const _RecentlyAddedRow({required this.items, required this.onOpen});
+  const _RecentlyAddedRow({
+    required this.items,
+    required this.onOpen,
+    this.emptyLabel = 'No recent media',
+  });
 
   final List<LibraryItem> items;
   final void Function(LibraryItem item) onOpen;
+  final String emptyLabel;
 
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
-          'No recent media',
-          style: TextStyle(color: MediarrColors.textMuted),
+          emptyLabel,
+          style: const TextStyle(color: MediarrColors.textMuted),
         ),
       );
     }
@@ -1065,10 +1105,17 @@ class _RecentlyAddedRow extends StatelessWidget {
 /// Landscape "Recently Added" card (owner mockup 2026-09-24, FR-4): 16:9
 /// artwork with a bottom title bar over a dark scrim.
 class _LibraryPosterCard extends StatelessWidget {
-  const _LibraryPosterCard({required this.item, required this.onSelect});
+  const _LibraryPosterCard({
+    required this.item,
+    required this.onSelect,
+    this.subtitle,
+  });
 
   final LibraryItem item;
   final VoidCallback onSelect;
+
+  /// Second line under the title (series · SxxExx for episodes).
+  final String? subtitle;
 
   /// Landscape art first: this card is 16:9, and a 2:3 poster cropped into it
   /// loses most of the artwork (10-foot review). Falls back to the poster when
@@ -1110,17 +1157,36 @@ class _LibraryPosterCard extends StatelessWidget {
             Positioned(
               left: 14,
               right: 14,
-              bottom: 12,
-              child: Text(
-                item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  shadows: [Shadow(blurRadius: 8, color: Colors.black)],
-                ),
+              bottom: 10,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      shadows: [Shadow(blurRadius: 8, color: Colors.black)],
+                    ),
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
@@ -1130,263 +1196,197 @@ class _LibraryPosterCard extends StatelessWidget {
   }
 }
 
-class _MoviePosterRow extends StatelessWidget {
-  const _MoviePosterRow({required this.moviesAsync, required this.onOpen});
 
-  final AsyncValue<List<Movie>> moviesAsync;
-  final void Function(Movie movie) onOpen;
+/// "New in Episodes" row: the same landscape card as Recently Added, with a
+/// second line carrying the series and episode number so an episode is
+/// identifiable without opening it.
+class _EpisodeRow extends StatelessWidget {
+  const _EpisodeRow({required this.items, required this.onOpen});
+
+  final List<LibraryItem> items;
+  final void Function(LibraryItem item) onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return moviesAsync.when(
-      loading: () => const SizedBox(
-        height: 380,
-        child: Center(
-          child: CircularProgressIndicator(color: MediarrColors.accentPrimary),
+    if (items.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'No new episodes',
+          style: TextStyle(color: MediarrColors.textMuted),
         ),
-      ),
-      error: (_, __) => const SizedBox(
-        height: 80,
-        child: Center(
-          child: Text(
-            'Failed to load movies',
-            style: TextStyle(color: MediarrColors.textMuted),
-          ),
-        ),
-      ),
-      data: (movies) {
-        if (movies.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'No movies in library',
-              style: TextStyle(color: MediarrColors.textMuted),
+      );
+    }
+    return SizedBox(
+      height: 140,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return SizedBox(
+            width: 240,
+            child: _LibraryPosterCard(
+              item: item,
+              subtitle: _episodeSubtitle(item),
+              onSelect: () => onOpen(item),
             ),
           );
-        }
-        return SizedBox(
-          height: 380,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: movies.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final movie = movies[index];
-              return SizedBox(
-                width: 240,
-                child: _MoviePosterCard(
-                  movie: movie,
-                  onSelect: () => onOpen(movie),
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _MoviePosterCard extends StatelessWidget {
-  const _MoviePosterCard({required this.movie, required this.onSelect});
-
-  final Movie movie;
-  final VoidCallback onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusableAction(
-      onSelect: onSelect,
-      borderRadius: 8,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: movie.posterUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: ApiConfig.image(movie.posterUrl!),
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) =>
-                        Container(color: MediarrColors.surfaceCard),
-                    errorWidget: (_, __, ___) => Container(
-                      color: MediarrColors.surfaceCard,
-                      child: const Center(
-                        child: Icon(
-                          Icons.movie,
-                          color: MediarrColors.textMuted,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  )
-                : Container(
-                    color: MediarrColors.surfaceCard,
-                    child: const Center(
-                      child: Icon(
-                        Icons.movie,
-                        color: MediarrColors.textMuted,
-                        size: 32,
-                      ),
-                    ),
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  movie.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: MediarrColors.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (movie.year != null)
-                  Text(
-                    movie.year!.toString(),
-                    style: const TextStyle(
-                      color: MediarrColors.textMuted,
-                      fontSize: 18,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+        },
       ),
     );
   }
+
+  static String _episodeSubtitle(LibraryItem item) {
+    final series = item.seriesTitle ?? '';
+    final code = item.seasonNumber != null && item.episodeNumber != null
+        ? 'S${item.seasonNumber!.toString().padLeft(2, '0')}E${item.episodeNumber!.toString().padLeft(2, '0')}'
+        : '';
+    if (series.isEmpty) return code;
+    return code.isEmpty ? series : '$series · $code';
+  }
 }
 
-class _SeriesPosterRow extends StatelessWidget {
-  const _SeriesPosterRow({required this.seriesAsync, required this.onOpen});
+/// "New in Podcasts" row: the newest episodes from podcast-shaped YouTube
+/// sources, using the same landscape card language as the YouTube screen.
+class _PodcastRow extends StatelessWidget {
+  const _PodcastRow({
+    required this.items,
+    required this.onOpen,
+    this.baseUrl = '',
+  });
 
-  final AsyncValue<List<Series>> seriesAsync;
-  final void Function(Series series) onOpen;
+  final List<YoutubeVideo> items;
+  final void Function(YoutubeVideo video) onOpen;
+  final String baseUrl;
 
   @override
   Widget build(BuildContext context) {
-    return seriesAsync.when(
-      loading: () => const SizedBox(
-        height: 380,
-        child: Center(
-          child: CircularProgressIndicator(color: MediarrColors.accentPrimary),
+    if (items.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'No new podcasts',
+          style: TextStyle(color: MediarrColors.textMuted),
         ),
-      ),
-      error: (_, __) => const SizedBox(
-        height: 80,
-        child: Center(
-          child: Text(
-            'Failed to load series',
-            style: TextStyle(color: MediarrColors.textMuted),
-          ),
-        ),
-      ),
-      data: (series) {
-        if (series.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'No series in library',
-              style: TextStyle(color: MediarrColors.textMuted),
+      );
+    }
+    return SizedBox(
+      height: 140,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final video = items[index];
+          return SizedBox(
+            width: 240,
+            child: _PodcastCard(
+              video: video,
+              baseUrl: baseUrl,
+              onSelect: () => onOpen(video),
             ),
           );
-        }
-        return SizedBox(
-          height: 380,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: series.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final s = series[index];
-              return SizedBox(
-                width: 240,
-                child: _SeriesPosterCard(series: s, onSelect: () => onOpen(s)),
-              );
-            },
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }
 
-class _SeriesPosterCard extends StatelessWidget {
-  const _SeriesPosterCard({required this.series, required this.onSelect});
+class _PodcastCard extends StatelessWidget {
+  const _PodcastCard({
+    required this.video,
+    required this.onSelect,
+    this.baseUrl = '',
+  });
 
-  final Series series;
+  final YoutubeVideo video;
   final VoidCallback onSelect;
+  final String baseUrl;
+
+  String? get _thumbUrl {
+    final thumb = video.thumbUrl;
+    if (thumb.isEmpty) return null;
+    return thumb.startsWith('http') ? thumb : '$baseUrl$thumb';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final art = _thumbUrl;
     return FocusableAction(
       onSelect: onSelect,
-      borderRadius: 8,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: series.posterUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: ApiConfig.image(series.posterUrl!),
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) =>
-                        Container(color: MediarrColors.surfaceCard),
-                    errorWidget: (_, __, ___) => Container(
-                      color: MediarrColors.surfaceCard,
-                      child: const Center(
-                        child: Icon(
-                          Icons.tv,
-                          color: MediarrColors.textMuted,
-                          size: 32,
-                        ),
-                      ),
-                    ),
-                  )
-                : Container(
-                    color: MediarrColors.surfaceCard,
-                    child: const Center(
-                      child: Icon(
-                        Icons.tv,
-                        color: MediarrColors.textMuted,
-                        size: 32,
-                      ),
-                    ),
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  series.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: MediarrColors.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                  ),
+      borderRadius: 12,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (art != null)
+              CachedNetworkImage(
+                imageUrl: ApiConfig.image(art),
+                fit: BoxFit.cover,
+                placeholder: (_, __) =>
+                    Container(color: MediarrColors.surfaceCard),
+                errorWidget: (_, __, ___) =>
+                    Container(color: MediarrColors.surfaceCard),
+              )
+            else
+              PosterPlaceholder(title: video.title),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0xCC000000)],
+                  stops: [0.5, 1.0],
                 ),
-                if (series.year != null)
+              ),
+            ),
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 10,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    series.year!.toString(),
+                    video.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: MediarrColors.textMuted,
-                      fontSize: 18,
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      shadows: [Shadow(blurRadius: 8, color: Colors.black)],
                     ),
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    _metaLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                      shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  String get _metaLine {
+    final parts = <String>[
+      video.channelName,
+      if (video.ageLabel != null && video.ageLabel!.isNotEmpty) video.ageLabel!,
+    ];
+    return parts.join(' · ');
   }
 }

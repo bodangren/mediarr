@@ -23,7 +23,6 @@ import 'package:mediarr_client/features/library/movies_screen.dart';
 import 'package:mediarr_client/shared/widgets/tv_search_field.dart';
 import 'package:mediarr_client/shared/models/library_item.dart';
 import 'package:mediarr_client/shared/models/movie.dart';
-import 'package:mediarr_client/shared/models/series.dart';
 import 'package:mediarr_client/shared/services/api_client.dart';
 
 List<Override> _dataOverrides() => [
@@ -46,15 +45,22 @@ List<Override> _dataOverrides() => [
             LibraryItem(id: 21, title: 'Rick and Morty', type: 'series', year: 2025),
             LibraryItem(id: 22, title: 'The Matrix', type: 'movie', year: 1999),
           ]),
-      homeMoviesProvider.overrideWith((ref) async => const [
-            Movie(id: 31, title: 'The Matrix', year: 1999),
-            Movie(id: 32, title: 'Inception', year: 2010),
-            Movie(id: 33, title: 'Heat', year: 1995),
+      newMoviesProvider.overrideWith((ref) async => const [
+            LibraryItem(id: 31, title: 'The Matrix', type: 'movie', year: 1999),
+            LibraryItem(id: 32, title: 'Inception', type: 'movie', year: 2010),
+            LibraryItem(id: 33, title: 'Heat', type: 'movie', year: 1995),
           ]),
-      homeSeriesProvider.overrideWith((ref) async => const [
-            Series(id: 41, title: 'Rick and Morty', year: 2015),
-            Series(id: 42, title: 'Severance', year: 2022),
+      newEpisodesProvider.overrideWith((ref) async => const [
+            LibraryItem(
+              id: 41,
+              title: 'Rick and Morty',
+              type: 'episode',
+              seriesTitle: 'Rick and Morty',
+              seasonNumber: 5,
+              episodeNumber: 1,
+            ),
           ]),
+      newPodcastsProvider.overrideWith((ref) async => const []),
       moviesProvider.overrideWith((ref) async => const [
             Movie(id: 31, title: 'The Matrix', year: 1999),
             Movie(id: 32, title: 'Inception', year: 2010),
@@ -144,17 +150,18 @@ void main() {
     debugPrint('=== HOME TRACE: LEFT/UP (rail) ===\n${trace.join('\n')}');
   });
 
-  testWidgets('TRACE home: Down into Recently Added, then Select (dead items?)',
+  testWidgets('TRACE home: Down through Recently Added and the New in rows',
       (tester) async {
+    // No Select here: the New in Episodes row opens the native player, which cannot be
+    // constructed in a widget test (see playback_screen_test.dart). This probe measures focus only.
     await _pumpHome(tester);
     final trace = <String>['start -> ${_describeFocus()}'];
     for (var i = 1; i <= 4; i++) {
       await _press(tester, LogicalKeyboardKey.arrowDown, 'down $i', trace);
     }
-    await _press(tester, LogicalKeyboardKey.select, 'select', trace);
     await _press(tester, LogicalKeyboardKey.arrowRight, 'right 1', trace);
-    await _press(tester, LogicalKeyboardKey.select, 'select', trace);
-    debugPrint('=== HOME TRACE: SELECT ON ROW ITEMS ===\n${trace.join('\n')}');
+    await _press(tester, LogicalKeyboardKey.arrowRight, 'right 2', trace);
+    debugPrint('=== HOME TRACE: NEW IN ROWS ===\n${trace.join('\n')}');
   });
 
   testWidgets('TRACE movies: does the search box accept text?', (tester) async {

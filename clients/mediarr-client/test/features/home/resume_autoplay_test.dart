@@ -91,8 +91,9 @@ void main() {
           ],
         ),
         recentlyAddedProvider.overrideWith((ref) async => const []),
-        homeMoviesProvider.overrideWith((ref) async => const []),
-        homeSeriesProvider.overrideWith((ref) async => const []),
+        newMoviesProvider.overrideWith((ref) async => const []),
+        newEpisodesProvider.overrideWith((ref) async => const []),
+        newPodcastsProvider.overrideWith((ref) async => const []),
         playbackServiceProvider.overrideWith((ref) => PlaybackService(
               ref.read(apiClientProvider.notifier),
               player: player,

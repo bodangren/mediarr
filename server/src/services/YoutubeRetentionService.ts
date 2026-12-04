@@ -22,6 +22,8 @@ export interface RetentionVideo {
   isWatched: boolean;
   watchedAt: Date | null;
   source: string;
+  /** Source subscription; only podcast-shaped sources are retired on the watched state alone. */
+  subscriptionId?: number | null;
 }
 
 export interface RetentionPlan {
@@ -31,7 +33,14 @@ export interface RetentionPlan {
 
 export function planYoutubeRetention(
   videos: readonly RetentionVideo[],
-  options: { mediaRoot: string; quarantineRoot: string; now?: Date; retentionDays?: number },
+  options: {
+    mediaRoot: string;
+    quarantineRoot: string;
+    now?: Date;
+    retentionDays?: number;
+    /** Podcast-shaped subscriptions whose viewed episodes leave on the daily pass. */
+    podcastSubscriptionIds?: ReadonlySet<number>;
+  },
 ): RetentionPlan {
   const now = options.now ?? new Date();
   const eligible = videos.filter((video) =>
@@ -40,6 +49,7 @@ export function planYoutubeRetention(
       { isWatched: video.isWatched, watchedAt: video.watchedAt, source: video.source },
       now,
       options.retentionDays ?? 7,
+      video.subscriptionId != null && options.podcastSubscriptionIds?.has(video.subscriptionId) === true,
     ));
   const plan = planQuarantine(
     eligible.map((video) => video.path as string),

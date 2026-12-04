@@ -916,10 +916,10 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
   /// YouTube library listing (track feature_youtube_library_20261107). Its own domain: `/api/youtube/*`.
   /// Newest episodes across every source, newest first, with age labels and a NEW
   /// count — the podcast surface's Latest row (`/api/youtube/latest`).
-  Future<YoutubeLatestPage> getYoutubeLatest({int limit = 8}) async {
+  Future<YoutubeLatestPage> getYoutubeLatest({int limit = 8, bool podcast = false}) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/youtube/latest',
-      queryParameters: {'limit': limit},
+      queryParameters: {'limit': limit, if (podcast) 'podcast': 1},
     );
     final data = _unwrap(response.data) as Map<String, dynamic>? ?? const {};
     return YoutubeLatestPage.fromJson(data);

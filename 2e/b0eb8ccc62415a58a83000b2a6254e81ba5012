@@ -1,0 +1,10 @@
+docs(music): owner music follow-up — artwork + compilation rules
+
+Task: owner request 2026-12-04 — cover art for the 14 requested albums; a large best-of classic-rock collection.
+
+Changes:
+- automation/skills/music-operator/SKILL.md: new section 5c — album artwork must be embedded as ID3 APIC (a folder cover is ignored for an already-registered album because MusicScanner writes artworkPath only at album creation; /api/music/albums/:id/artwork falls back to embedded art extracted into /config/cache/music-artwork/album-<id>.jpg); cover sourcing (iTunes search, artist lookup when search misses, MusicBrainz Cover Art Archive, verify visually); compilation torrents imported with albumartist=Various Artists and the swarm-speed caveat.
+- measure/lessons-learned.md: dated lesson 'An album that already exists never picks up a folder cover'.
+- measure/tracks.md + measure/tracks/feature_owner_album_art_classic_rock_20261204/{spec,plan}.md: new in-progress track with the measured findings (artworkPath null on 14 albums; artwork route fallback; TPB swarm stalling at 78.6% and the archive.org mirror of the same PMEDIA release).
+
+Why: the owner noticed the missing art; the fix has to be durable (survives cache clearing and rescans) and the next album request should not repeat the discovery.

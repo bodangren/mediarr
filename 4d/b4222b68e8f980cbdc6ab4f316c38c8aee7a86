@@ -1,0 +1,15 @@
+feat(tv): owner home rows + viewed-podcast daily retention
+
+Task: owner request 2026-12-05 — remove the redundant Movies/TV Shows home sections, replace them with New in Movies/Episodes/Podcasts, and auto-remove viewed YouTube podcasts daily while keeping the one-week rule.
+
+Server:
+- mediaRoutes.ts: GET /api/media/library?type=episode — filed episodes newest-first (MediaFileVariant.createdAt), one row per episode, carrying seriesId/seriesTitle/seasonNumber/episodeNumber/poster/backdrop; paginated + test with a mocked drizzle chain.
+- youtubeRoutes.ts: GET /api/youtube/latest?podcast=1 — filters to podcast-shaped subscriptions via the new isPodcastSource() helper (options.podcast===true || keepLatest>=1); empty list when none; route tests added.
+- YoutubeLibrary.ts: isPodcastSource(); retentionEligible(video, now, retentionDays, isPodcast) — a viewed podcast episode is eligible immediately, other subscriptions still need watchedAt older than the window.
+- YoutubeRetentionService.ts: planYoutubeRetention accepts podcastSubscriptionIds and passes the flag; YoutubeAutomation.runRetention loads podcast-shaped subscription ids and passes them, so the existing daily 05:45 youtube-retention job now removes viewed podcasts. New YoutubeAutomation.retention.test.ts (real in-memory schema) proves a just-watched podcast is a candidate while a just-watched plain subscription and an unwatched podcast are not.
+Client:
+- home_screen.dart: Movies/TV Shows rows + providers removed; New in Movies (Recently Added card), New in Episodes (card with 'series · SxxExx' subtitle) and New in Podcasts (YouTube thumbnail card with channel/age, opening the shared YouTube player). Prewarm/resume provider list and every test override updated.
+- library_item.dart gains seriesTitle/seasonNumber/episodeNumber; api_client getYoutubeLatest({podcast}); playback_navigation gains openYoutubePlayback shared by app_router and home; app_router now uses it.
+- Tests updated: full client suite 632 green; flutter analyze clean. Server touched suites 68 green; tsc clean.
+
+Shipped next as APK 1.4.3 / 161 after an idle engine reload.

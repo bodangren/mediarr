@@ -57,6 +57,9 @@ class LibraryItem {
       subtitleAvailability: json['subtitleAvailability'] == null
           ? null
           : SubtitleAvailability.fromJson(json['subtitleAvailability']),
+      seriesTitle: json['seriesTitle'] as String?,
+      seasonNumber: (json['seasonNumber'] as num?)?.toInt(),
+      episodeNumber: (json['episodeNumber'] as num?)?.toInt(),
     );
   }
 
@@ -73,6 +76,9 @@ class LibraryItem {
       'added': added?.toIso8601String(),
       'overview': overview,
       'subtitleAvailability': subtitleAvailability?.toJson(),
+      if (seriesTitle != null) 'seriesTitle': seriesTitle,
+      if (seasonNumber != null) 'seasonNumber': seasonNumber,
+      if (episodeNumber != null) 'episodeNumber': episodeNumber,
     };
   }
 }

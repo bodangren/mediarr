@@ -64,6 +64,44 @@ void main() {
       expect(find.text('New in Podcasts'), findsOneWidget);
     });
 
+    testWidgets('New in Episodes cards name the series and episode number',
+        (tester) async {
+      final container = createContainer(
+        overrides: [
+          newEpisodesProvider.overrideWith((ref) async => const [
+                LibraryItem(
+                  id: 5032,
+                  title: 'Fortress of Solitude',
+                  type: 'episode',
+                  seriesTitle: 'Shrinking',
+                  seasonNumber: 1,
+                  episodeNumber: 2,
+                ),
+              ]),
+        ],
+      );
+      addTearDown(container.dispose);
+      setLargeViewport(tester);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: mediarrDarkTheme,
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New in Episodes'), findsOneWidget);
+      expect(find.text('Fortress of Solitude'), findsOneWidget);
+      expect(find.text('Shrinking · S01E02'), findsOneWidget);
+    });
+
     testWidgets('renders continue watching items when present', (tester) async {
       final container = createContainer(
         overrides: [

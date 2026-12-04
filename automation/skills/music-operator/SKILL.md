@@ -153,6 +153,36 @@ full path (verified 2026-12-03, 14 albums / 125 tracks):
    `videoId: "album-request:<identifier|site-slug>"`, `status: FILED`, the source, `tracks`, and the
    final `path`; plus one run-summary line.
 
+## 5c. Album artwork — a folder cover is not enough for an album that already exists
+
+Verified 2026-12-04 (owner: *"you fetched the albums correctly, but didn't fetch album cover art"*):
+`MusicScanner` sets `artworkPath` **only when it creates the album** (`createAlbum({ artworkPath:
+findFolderArtwork(...) })`), so dropping `cover.jpg` into an album folder that is already registered
+changes nothing on the next scan. `GET /api/music/albums/:id/artwork` serves `artworkPath` → the cache
+`/config/cache/music-artwork/album-<id>.jpg` → **embedded artwork extracted from the album's first
+track** (`ffmpeg -i <track> -map 0:v:0 -frames:v 1 -f image2 <cache>`) → 404. The durable fix is both:
+
+1. `cover.jpg` in the album folder (future re-scans/other tools), and
+2. the cover **embedded as ID3 APIC into every track** — this is what serves existing albums:
+   `ffmpeg -v error -y -i track.mp3 -i cover.jpg -map 0:a -map 1:v -c copy -id3v2_version 3 \
+   -metadata:s:v title="Album cover" -metadata:s:v comment="Cover (front)" out.mp3`, then replace the
+   track (verify tags + duration survive; `ffprobe` should show an `mjpeg` attached-pic stream).
+   The first request to the artwork route writes the cache file; check status 200 + `image/jpeg`.
+
+**Cover sources:** iTunes Search API works for most mainstream albums (`term=<artist> <album>&entity=album`,
+upscale `artworkUrl100` → `600x600bb.jpg`); when the search misses the album, use the artist lookup
+(`lookup?id=<artistId>&entity=album&limit=200`) to find the exact collection. For albums iTunes does not
+carry, MusicBrainz release-group search + Cover Art Archive (`coverartarchive.org/release-group/<mbid>/front-1200`)
+works. **Look at the downloaded images before filing them** (a contact sheet via
+`ffmpeg -pattern_type glob -i '*.jpg' -filter_complex "...tile=3x3"` is cheap): search results include
+tribute/karaoke/placeholder art.
+
+**Compilation torrents** (e.g. the *100 Greatest … Songs* VA sets): import with `beet import -l`
+(hardlink) so the torrent keeps seeding while the library owns a file under `/data/Music`; the
+`albumartist=Various Artists` tag makes the scan keep it one album. Music swarms can start slowly —
+a 20-seeder album began at 40 kB/s and ramped to 2 MB/s within a couple of minutes, so check the speed
+before declaring a swarm dead.
+
 ## 6. Receipts (required)
 
 - Per attempt: append to `/config/music-ingest-receipts.jsonl`

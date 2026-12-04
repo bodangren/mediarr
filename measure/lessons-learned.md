@@ -492,3 +492,17 @@ retags (211 KB "Bad Attraction", 340 KB "Dirtbag"), and archive.org connections 
 load — compare every file's duration/byte size against the source listing and resume (`Range`) until
 it matches. When MusicBrainz is busy, `beet import -A -q` imports the verified tags as-is; the
 engine's `music-scan` (every :20/:50, heavy-job gated) registers the files in ≤30 minutes.
+
+## An album that already exists never picks up a folder cover
+
+2026-12-04, owner: *"You fetched the albums I requested correctly, but didn't fetch album cover art."*
+The albums were filed and registered, but `artworkPath` was null and stayed null: `MusicScanner` writes
+artwork **only when it creates the album** (`createAlbum({ artworkPath: findFolderArtwork(...) })`), so
+placing `cover.jpg` into an already-registered album folder is a no-op for the next scan. The API has a
+deliberate second road — `/api/music/albums/:id/artwork` falls back to **embedded artwork extracted from
+the album's first track** — and that is the durable operator path for existing albums: embed the cover as
+ID3 APIC in every track (ffmpeg `-map 0:a -map 1:v -c copy -id3v2_version 3`), keep the tags/duration
+intact, and the first request writes `/config/cache/music-artwork/album-<id>.jpg`. Two sourcing rules from
+the same run: iTunes' search can return only the artist's hits (the Metallica era albums were reachable
+via `lookup?id=<artistId>&entity=album`, not via the album search), and MusicBrainz/Cover Art Archive fills
+the gaps — but **look at the images** before filing (search results include tribute/karaoke art).

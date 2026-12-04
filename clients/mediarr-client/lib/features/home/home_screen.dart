@@ -1338,8 +1338,8 @@ class _PodcastCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xCC000000)],
-                  stops: [0.5, 1.0],
+                  colors: [Color(0x33000000), Color(0xF2000000)],
+                  stops: [0.35, 1.0],
                 ),
               ),
             ),

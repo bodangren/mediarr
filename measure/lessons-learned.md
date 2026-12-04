@@ -506,3 +506,15 @@ intact, and the first request writes `/config/cache/music-artwork/album-<id>.jpg
 the same run: iTunes' search can return only the artist's hits (the Metallica era albums were reachable
 via `lookup?id=<artistId>&entity=album`, not via the album search), and MusicBrainz/Cover Art Archive fills
 the gaps — but **look at the images** before filing (search results include tribute/karaoke art).
+
+## YouTube retention now has two rules: watched+7d, and viewed podcasts leave daily
+
+Owner request 2026-12-05: *"remove all viewed youtube podcasts daily. Continue to remove all youtube
+videos older than one week."* The daily 05:45 `youtube-retention` job keeps the watched-at+7d rule for
+every subscription, and **also** treats a viewed episode from a podcast-shaped source
+(`options.podcast === true` or `keepLatest >= 1`, via `isPodcastSource`) as eligible immediately — a
+podcast is consumed once, so it should not wait a week (or sit in the keep-newest-N window) after being
+watched. Files still leave through the quarantine engine (recoverable); the hourly keep-newest-N pass is
+unchanged. The wiring lives in `runRetention` (subscription options → podcast id set →
+`planYoutubeRetention`), and `YoutubeAutomation.retention.test.ts` pins the three-way rule: viewed
+podcast leaves, viewed plain subscription stays until 7 days, unwatched podcast stays.

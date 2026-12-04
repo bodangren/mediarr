@@ -17,6 +17,7 @@ function createApp(overrides: Partial<Record<string, any>> = {}): TestContext {
     resolveStreamSource: vi.fn(),
     buildManifest: vi.fn(),
     getContinueWatching: vi.fn(),
+    getNextUp: vi.fn(),
     recordHeartbeat: vi.fn(),
     resolveSubtitleTrack: vi.fn(),
     ...overrides.playbackService,
@@ -194,6 +195,47 @@ describe('playbackRoutes', () => {
     expect(response.json().data).toHaveLength(1);
     expect(response.json().data[0].title).toBe('Dune');
     expect(deps.playbackService.getContinueWatching).toHaveBeenCalledWith(20);
+
+    await app.close();
+  });
+
+
+  it('returns the series-level next-up row ordered by recency', async () => {
+    const { app, deps } = createApp();
+    deps.playbackService.getNextUp.mockResolvedValue([
+      {
+        seriesId: 7,
+        title: 'Firefly',
+        posterUrl: '/api/series/7/poster',
+        backdropUrl: null,
+        year: 2002,
+        watchedCount: 2,
+        totalCount: 14,
+        nextEpisode: { episodeId: 41, seasonNumber: 1, episodeNumber: 3, title: 'Bushwhacked' },
+        lastWatchedAt: 1795300000000,
+      },
+    ]);
+
+    const response = await app.inject({ method: 'GET', url: '/api/playback/next-up' });
+
+    expect(response.statusCode).toBe(200);
+    const body = response.json().data;
+    expect(body).toHaveLength(1);
+    expect(body[0].title).toBe('Firefly');
+    expect(body[0].nextEpisode).toEqual({ episodeId: 41, seasonNumber: 1, episodeNumber: 3, title: 'Bushwhacked' });
+    expect(deps.playbackService.getNextUp).toHaveBeenCalledWith(20);
+
+    await app.close();
+  });
+
+  it('passes a custom next-up limit through', async () => {
+    const { app, deps } = createApp();
+    deps.playbackService.getNextUp.mockResolvedValue([]);
+
+    const response = await app.inject({ method: 'GET', url: '/api/playback/next-up?limit=5' });
+
+    expect(response.statusCode).toBe(200);
+    expect(deps.playbackService.getNextUp).toHaveBeenCalledWith(5);
 
     await app.close();
   });

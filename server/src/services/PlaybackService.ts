@@ -1,3 +1,4 @@
+import type { NextUpItem } from './NextUpPlanner';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { DatabaseClient } from '../db/drizzleClient';
@@ -166,7 +167,7 @@ export class PlaybackService {
     private readonly prisma: DatabaseClient,
     private readonly playbackRepository: Pick<
       PlaybackRepository,
-      'getProgress' | 'getLatestProgressForMedia' | 'upsertProgress' | 'markWatched' | 'markUnwatched' | 'findContinueWatching'
+      'getProgress' | 'getLatestProgressForMedia' | 'upsertProgress' | 'markWatched' | 'markUnwatched' | 'findContinueWatching' | 'findNextUp'
     >,
     private readonly settingsService?: Pick<SettingsService, 'get'>,
   ) {}
@@ -267,6 +268,11 @@ export class PlaybackService {
 
   async getContinueWatching(limit = 20): Promise<ContinueWatchingItem[]> {
     return this.playbackRepository.findContinueWatching(limit);
+  }
+
+  /** Series-level "next up" row for the Home screen (owner request 2026-11-22). */
+  async getNextUp(limit = 20): Promise<NextUpItem[]> {
+    return this.playbackRepository.findNextUp(limit);
   }
 
 

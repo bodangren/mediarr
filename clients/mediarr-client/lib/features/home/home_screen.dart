@@ -16,6 +16,7 @@ import '../../shared/services/api_client.dart';
 import '../../shared/widgets/update_prompt.dart';
 import '../../shared/utils/async_value_ext.dart';
 import '../library/continue_watching_section.dart';
+import '../library/next_up_section.dart';
 import '../library/movie_detail_screen.dart';
 import '../library/see_all_screen.dart';
 import '../library/series_detail_screen.dart';
@@ -137,6 +138,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final continueWatchingAsync = ref.watch(continueWatchingProvider);
+    final nextUpAsync = ref.watch(nextUpProvider);
     final recentlyAddedAsync = ref.watch(recentlyAddedProvider);
     final moviesAsync = ref.watch(homeMoviesProvider);
     final seriesAsync = ref.watch(homeSeriesProvider);
@@ -147,6 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // only used when neither source has data yet.
     final continueWatching =
         continueWatchingAsync.dataOrNull ?? const <ContinueWatchingItem>[];
+    final nextUp = nextUpAsync.dataOrNull ?? const <NextUpItem>[];
     final recentlyAdded =
         recentlyAddedAsync.dataOrNull ?? const <LibraryItem>[];
     final _HeroItem? recentItem = _selectHeroItem(
@@ -245,6 +248,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ],
                 ),
               ),
+            const SizedBox(height: 12),
+            NextUpSection(
+              items: nextUp,
+              isLoading: nextUpAsync.isLoading,
+              onOpenSeries: (item) => _openSeriesById(context, ref, item.seriesId),
+            ),
             const SizedBox(height: 12),
             if (continueWatching.isNotEmpty)
               ContinueWatchingSection(
@@ -383,6 +392,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
         );
       }
+    }
+  }
+
+  /// Opens the series behind a "Next up" card.
+  Future<void> _openSeriesById(BuildContext context, WidgetRef ref, int seriesId) async {
+    final client = ref.read(apiClientProvider.notifier);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final series = await client.getSeriesById(seriesId);
+    if (series != null && mounted) {
+      navigator.push(
+        MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
+      );
     }
   }
 

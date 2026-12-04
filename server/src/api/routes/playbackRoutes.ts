@@ -152,6 +152,27 @@ export function registerPlaybackRoutes(
   });
 
   /**
+   * Series-level "next up": the owner's Home request (2026-11-22) — every partially watched series
+   * with its next episode, most recently watched first.
+   */
+  app.get('/api/playback/next-up', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: { limit: { type: 'integer', minimum: 1, maximum: 50 } },
+      },
+    },
+  }, async (request, reply) => {
+    if (!deps.playbackService?.getNextUp) {
+      throw new ValidationError('Playback service is not configured');
+    }
+    const query = request.query as { limit?: number | string };
+    const limit = parseContinueWatchingLimit(query.limit);
+    const items = await deps.playbackService.getNextUp(limit);
+    return sendSuccess(reply, items);
+  });
+
+  /**
    * EN+ZH coverage for what the owner is actually watching: recent progress rows (last N days or
    * in progress), resolved through their media variants to the downloaded subtitle languages.
    */

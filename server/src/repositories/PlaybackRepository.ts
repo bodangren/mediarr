@@ -1,7 +1,8 @@
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 import type { DatabaseClient } from '../db/drizzleClient';
 import * as schema from '../db/schema';
 import type { PlaybackProgress } from '../types/modelTypes';
+import { planNextUpList, type NextUpItem } from '../services/NextUpPlanner';
 import type { PlaybackMediaType } from '../db/schema';
 import type { PlaybackProgressKey } from '../contracts/playback';
 
@@ -226,6 +227,104 @@ export class PlaybackRepository {
       throw new Error('PlaybackRepository.markUnwatched: returned no row');
     }
     return row as PlaybackProgress;
+  }
+
+  /**
+   * Series-level "next up" for the Home row (owner request 2026-11-22).
+   *
+   * Joins three cheap reads — episode progress, episodes that have a file, and series metadata — and
+   * hands them to the pure `planNextUpList`, so the ordering rules ("most recently watched first",
+   * "first unwatched episode") are unit-tested without a database.
+   */
+  async findNextUp(limit = 20): Promise<NextUpItem[]> {
+    const safeLimit = Math.min(50, Math.max(1, Math.trunc(limit || 20)));
+    const progressRows = await this.prisma.drizzle
+      .select({
+        mediaId: schema.playbackProgress.mediaId,
+        isWatched: schema.playbackProgress.isWatched,
+        position: schema.playbackProgress.position,
+        updatedAt: schema.playbackProgress.updatedAt,
+      })
+      .from(schema.playbackProgress)
+      .where(eq(schema.playbackProgress.mediaType, 'EPISODE'));
+    if (progressRows.length === 0) return [];
+
+    const progress = new Map<number, { episodeId: number; isWatched: boolean; position: number; updatedAt: number }>();
+    for (const row of progressRows) {
+      const updatedAt = row.updatedAt instanceof Date ? row.updatedAt.getTime() : Number(row.updatedAt) || 0;
+      const previous = progress.get(row.mediaId);
+      if (!previous || updatedAt > previous.updatedAt) {
+        progress.set(row.mediaId, {
+          episodeId: row.mediaId,
+          isWatched: row.isWatched === true,
+          position: Number(row.position) || 0,
+          updatedAt,
+        });
+      }
+    }
+
+    const progressEpisodeIds = [...progress.keys()];
+    const progressed = await this.prisma.drizzle
+      .select({ id: schema.episodes.id, seriesId: schema.episodes.seriesId })
+      .from(schema.episodes)
+      .where(inArray(schema.episodes.id, progressEpisodeIds));
+    const seriesIds = [...new Set(progressed.map((row) => row.seriesId))];
+    if (seriesIds.length === 0) return [];
+
+    const [seriesRows, episodeRows, fileRows] = await Promise.all([
+      this.prisma.drizzle
+        .select({
+          id: schema.series.id,
+          title: schema.series.title,
+          posterUrl: schema.series.posterUrl,
+          backdropUrl: schema.series.backdropUrl,
+          year: schema.series.year,
+        })
+        .from(schema.series)
+        .where(inArray(schema.series.id, seriesIds)),
+      this.prisma.drizzle
+        .select({
+          id: schema.episodes.id,
+          seriesId: schema.episodes.seriesId,
+          seasonNumber: schema.episodes.seasonNumber,
+          episodeNumber: schema.episodes.episodeNumber,
+          title: schema.episodes.title,
+        })
+        .from(schema.episodes)
+        .where(inArray(schema.episodes.seriesId, seriesIds)),
+      this.prisma.drizzle
+        .selectDistinct({ episodeId: schema.mediaFileVariants.episodeId })
+        .from(schema.mediaFileVariants)
+        .where(isNotNull(schema.mediaFileVariants.episodeId)),
+    ]);
+
+    const fileEpisodeIds = new Set(fileRows.map((row) => row.episodeId).filter((id): id is number => typeof id === 'number'));
+    const episodesBySeries = new Map<number, Array<{ episodeId: number; seasonNumber: number; episodeNumber: number; title: string }>>();
+    for (const row of episodeRows) {
+      if (!fileEpisodeIds.has(row.id)) continue;
+      const list = episodesBySeries.get(row.seriesId) ?? [];
+      list.push({
+        episodeId: row.id,
+        seasonNumber: Number(row.seasonNumber),
+        episodeNumber: Number(row.episodeNumber),
+        title: String(row.title ?? ''),
+      });
+      episodesBySeries.set(row.seriesId, list);
+    }
+
+    const inputs = seriesRows.map((row) => ({
+      seriesId: row.id,
+      title: String(row.title ?? ''),
+      posterUrl: row.posterUrl ?? null,
+      backdropUrl: row.backdropUrl ?? null,
+      year: row.year ?? null,
+      episodes: (episodesBySeries.get(row.id) ?? []).sort(
+        (a, b) => a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber,
+      ),
+      progress,
+    }));
+
+    return planNextUpList(inputs).slice(0, safeLimit);
   }
 
   async findContinueWatching(limit = 20): Promise<ContinueWatchingItem[]> {

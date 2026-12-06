@@ -518,3 +518,15 @@ watched. Files still leave through the quarantine engine (recoverable); the hour
 unchanged. The wiring lives in `runRetention` (subscription options → podcast id set →
 `planYoutubeRetention`), and `YoutubeAutomation.retention.test.ts` pins the three-way rule: viewed
 podcast leaves, viewed plain subscription stays until 7 days, unwatched podcast stays.
+
+## Telemetry and diagnostics must not share a report budget
+
+The TV client's `ErrorReporter` capped *every* report at 60 per app process. The playback screen emits a
+`smoke` frame probe every 30 s, so half an hour of viewing spent the whole budget and every real failure
+afterwards was dropped silently — on 2026-12-06 the log stops at exactly 60 records (59 smoke + 1 http) at
+12:46 while the owner kept watching until 22:04, and the triage loop honestly reported "no new client
+errors" the whole time. A monitoring channel whose *diagnostics* can exhaust the *failure* budget goes
+blind exactly when the system is busiest. Separate budgets per severity class (now 480 smoke / 60 failures
+per session), and sanity-check silence: if playback activity exists in `PlaybackProgress` or the engine
+logged an active playback session but the client log has no smoke records, treat it as a telemetry defect
+before treating it as a quiet day.

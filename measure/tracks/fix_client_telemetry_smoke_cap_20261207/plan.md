@@ -14,10 +14,12 @@ Spec: `spec.md`.
 - [x] Task: Measure — User Manual Verification 'Phase 1': `flutter test --no-pub` for the reporter
       suite and the full client suite, `flutter analyze --no-pub`. Evidence: `error_reporter_test.dart`
       7/7, full client suite **637 passed**, `flutter analyze --no-pub` **No issues found**. — 8d281bb
-- [ ] Task: Ship the fix — build APK 164 / 1.4.6, publish with
+- [~] Task: Ship the fix — build APK 164 / 1.4.6, publish with
       `automation/scripts/publish-client-update.sh`, install on the TV and re-assert HOME with
       `automation/scripts/tv-launcher-recover.sh`; verify the installed build logs smoke records past
-      the 60th report of its process.
+      the 60th report of its process. Built + published 2026-12-07 07:45 (sha256 `714f3a22…`, manifest
+      versionCode 164); **install pending — the box is off** (`No route to host`, ARP FAILED), so the
+      silent updater / next triage window installs it when the TV is reachable.
 
 ## Phase 2 — Record and close
 

@@ -16,15 +16,17 @@ import 'api_client.dart';
 /// errors and [ErrorReporter.report] is called explicitly from the playback
 /// paths, where a failure is recoverable and a stack trace alone is useless.
 class ErrorReporter {
-  ErrorReporter(this._client, {this.maxReportsPerSession = 60});
+  ErrorReporter(this._client, {this.maxReportsPerSession = 60, this.maxSmokeReportsPerSession = 480});
 
   final MediarrApiClient _client;
   final int maxReportsPerSession;
+  final int maxSmokeReportsPerSession;
 
   /// Fingerprints already sent this session, so a crash loop cannot flood the
   /// server with the same line.
   final Set<String> _seen = <String>{};
   int _sent = 0;
+  int _sentSmoke = 0;
   bool _installed = false;
   Future<void>? _flushInFlight;
 
@@ -39,6 +41,9 @@ class ErrorReporter {
 
   /// Whether another report would be accepted (exposed for tests).
   bool get canReport => _sent < maxReportsPerSession;
+
+  /// Whether another diagnostics (`smoke`) report would be accepted.
+  bool get canReportSmoke => _sentSmoke < maxSmokeReportsPerSession;
 
   /// Installs global handlers. Safe to call once.
   void install() {
@@ -74,10 +79,24 @@ class ErrorReporter {
     String? route,
     Map<String, dynamic>? context,
   }) async {
-    if (!canReport) return;
+    // Diagnostics and failures have separate budgets: playback emits a `smoke`
+    // frame probe every 30 s, so one shared cap let half an hour of viewing
+    // spend the whole session's budget and silently drop every real failure
+    // afterwards (2026-12-06: 60 records by 12:46, then nothing while the
+    // owner watched until 22:04).
+    final isSmoke = severity == 'smoke';
+    if (isSmoke) {
+      if (!canReportSmoke) return;
+    } else if (!canReport) {
+      return;
+    }
     final fingerprint = '$message|${stack?.split('\n').take(2).join('|') ?? ''}';
     if (!_seen.add(fingerprint)) return;
-    _sent += 1;
+    if (isSmoke) {
+      _sentSmoke += 1;
+    } else {
+      _sent += 1;
+    }
 
     final payload = <String, dynamic>{
       'message': message,

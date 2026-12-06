@@ -49,6 +49,42 @@ void main() {
     expect(reporter.canReport, isFalse);
   });
 
+  test('a smoke flood cannot spend the real-failure budget', () async {
+    final client = _RecordingApiClient();
+    final reporter = ErrorReporter(
+      client,
+      maxReportsPerSession: 2,
+      maxSmokeReportsPerSession: 3,
+    );
+    // Playback emits one smoke probe every 30 s; the frame values make every
+    // message unique so the fingerprint dedupe does not hide the flood.
+    for (var i = 0; i < 10; i++) {
+      await reporter.report(message: 'playback-frames fps=$i', severity: 'smoke');
+    }
+    expect(client.reports, hasLength(3));
+    expect(client.reports.every((r) => r['severity'] == 'smoke'), isTrue);
+
+    // The real failures still have their own full budget.
+    await reporter.report(message: 'real failure A');
+    await reporter.report(message: 'real failure B');
+    expect(
+      client.reports.skip(3).map((r) => r['message']),
+      ['real failure A', 'real failure B'],
+    );
+    expect(reporter.canReport, isFalse);
+    expect(reporter.canReportSmoke, isFalse);
+  });
+
+  test('smoke reports do not consume the failure budget on their own', () async {
+    final client = _RecordingApiClient();
+    final reporter = ErrorReporter(client, maxReportsPerSession: 1);
+    await reporter.report(message: 'playback-frames fps=24.0', severity: 'smoke');
+    expect(reporter.canReport, isTrue);
+    await reporter.report(message: 'boom');
+    expect(client.reports.map((r) => r['message']), ['playback-frames fps=24.0', 'boom']);
+    expect(reporter.canReport, isFalse);
+  });
+
   test('a telemetry POST failure never throws to the caller', () async {
     final client = _RecordingApiClient()..failCount = 1;
     final reporter = ErrorReporter(client);

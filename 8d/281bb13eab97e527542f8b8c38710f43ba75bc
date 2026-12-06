@@ -1,0 +1,1 @@
+Playback smoke probes must not exhaust the client-error budget: separated smoke and failure budgets in ErrorReporter (480 smoke / 60 failures per session); TDD red->green with two new tests; full client suite 637 passed, analyze clean.

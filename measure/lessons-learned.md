@@ -530,3 +530,11 @@ blind exactly when the system is busiest. Separate budgets per severity class (n
 per session), and sanity-check silence: if playback activity exists in `PlaybackProgress` or the engine
 logged an active playback session but the client log has no smoke records, treat it as a telemetry defect
 before treating it as a quiet day.
+
+## Retention must implement the owner's rule, not a proxy for it
+
+The owner asked (2026-12-05) to "remove all youtube videos older than one week", and the 2026-12-08 report was blunt: 400+ videos older than seven days were still on disk. The implementation had substituted a proxy — *watched* + watchedAt+7d — so unwatched and imported videos were immortal, and the nightly receipts honestly reported `candidates: 0` while the disk filled. A retention rule is only correct if it can delete the thing the owner named: here, a video's **publish age**. Missing metadata must not make a row immortal either — the owner's directive is to treat a missing `Published at` as past the cutoff. Measure the outcome on the real surface (files on disk) before believing the receipt.
+
+## A fixed download timeout plus deleted partials plus a week-long retry ladder parks long media forever
+
+Long RCP podcast episodes never arrived although short subscription videos downloaded fine: yt-dlp was given a flat 600 s timeout, the failure path deleted `.part` files, and the retry ladder walked 30 min → 6 h → 24 h → **7 days**, so every attempt restarted from zero and the row was then unavailable for days. Rules that made this recoverable: pass `--continue`, keep partials when the failure is *our* timeout (skip cleanup only in that case), classify timeouts and network errors as transient (retry in ~30 min regardless of attempt count), cap the genuine-failure ladder at 24 h, and store a message that names the cause instead of the bare command line. Progress you cannot see (a `.part` size) is the only honest measure of whether a retry is advancing.

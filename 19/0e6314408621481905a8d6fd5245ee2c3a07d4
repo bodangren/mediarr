@@ -1,0 +1,1 @@
+Fix plan task SHAs so measure-guard parses them (SHA on the task header line). measure_verify clean, 3 tasks checked.

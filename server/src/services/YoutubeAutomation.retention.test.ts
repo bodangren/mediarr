@@ -65,22 +65,25 @@ describe('runRetention — viewed podcasts leave on the daily pass', () => {
     fs.rmSync(configDir, { recursive: true, force: true });
   });
 
-  it('selects a viewed podcast episode but leaves a viewed plain subscription and an unwatched podcast', async () => {
+  it('retires by publish age and still retires a viewed podcast immediately', async () => {
     const podcastId = insertSubscription(db, { podcast: true, keepLatest: 3 });
     const plainId = insertSubscription(db, {});
     const now = Date.now();
+    const eightDaysAgo = new Date(now - 8 * 24 * 60 * 60 * 1000);
     insertVideo(db, {
       subscriptionId: podcastId,
       title: 'Podcast just watched',
       path: '/data/Youtube/Podcast/just-watched.mp4',
       isWatched: true,
       watchedAt: new Date(now - 60_000),
+      publishedAt: new Date(now - 60_000),
     });
     insertVideo(db, {
       subscriptionId: podcastId,
       title: 'Podcast not watched yet',
       path: '/data/Youtube/Podcast/unwatched.mp4',
       isWatched: false,
+      publishedAt: new Date(now - 60_000),
     });
     insertVideo(db, {
       subscriptionId: plainId,
@@ -88,13 +91,15 @@ describe('runRetention — viewed podcasts leave on the daily pass', () => {
       path: '/data/Youtube/Channel/just-watched.mp4',
       isWatched: true,
       watchedAt: new Date(now - 60_000),
+      publishedAt: new Date(now - 60_000),
     });
     insertVideo(db, {
       subscriptionId: plainId,
       title: 'Plain channel watched a week ago',
       path: '/data/Youtube/Channel/week-old.mp4',
       isWatched: true,
-      watchedAt: new Date(now - 8 * 24 * 60 * 60 * 1000),
+      watchedAt: eightDaysAgo,
+      publishedAt: eightDaysAgo,
     });
 
     const receipt = await runRetention(db, {

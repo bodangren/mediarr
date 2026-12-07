@@ -51,6 +51,7 @@ export async function runRetention(
       watchedAt: schema.youtubeVideos.watchedAt,
       source: schema.youtubeVideos.source,
       subscriptionId: schema.youtubeVideos.subscriptionId,
+      publishedAt: schema.youtubeVideos.publishedAt,
     })
     .from(schema.youtubeVideos)
     .where(eq(schema.youtubeVideos.status, 'AVAILABLE'));

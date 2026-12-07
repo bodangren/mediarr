@@ -142,6 +142,8 @@ export interface RetentionCandidate {
   isWatched: boolean;
   watchedAt: Date | null;
   source: 'SUBSCRIPTION' | 'IMPORT' | string;
+  /** Publish date from the info sidecar; null when the poller/import never learned it. */
+  publishedAt?: Date | null;
 }
 
 /** True when a subscription is podcast-shaped (explicit podcast mode or a keep window). */
@@ -153,11 +155,16 @@ export function isPodcastSource(options: unknown): boolean {
 }
 
 /**
- * Retention eligibility for YouTube (track feature_youtube_library_20261107, Phase 3).
+ * Retention eligibility for YouTube.
  *
- * Retire only a watched subscription video whose watchedAt is older than the retention window
- * (default 7 days, decision Y2). Imported archive files are never eligible (gate G9): they are
- * unmanaged history, not downloaded episodes.
+ * Owner report 2026-12-08: *"Existing Youtube videos are not being deleted after seven days."* The
+ * old rule only retired videos that had been **watched** (watchedAt + window), so 400+ unwatched
+ * files stayed on disk for ever. Retention is now publish-age based: any video whose publish date is
+ * older than the window leaves, watched or not — the original owner request (2026-12-05) was "remove
+ * all youtube videos older than one week". A missing publish date also counts as past the cutoff
+ * (owner directive 2026-12-08); imported archive rows are videos on disk too and are included (the
+ * quarantine engine keeps every file recoverable). Viewed podcast episodes still leave on the daily
+ * pass immediately (owner request 2026-12-05).
  */
 export function retentionEligible(
   video: RetentionCandidate,
@@ -165,14 +172,12 @@ export function retentionEligible(
   retentionDays = 7,
   isPodcast = false,
 ): boolean {
-  if (video.source !== 'SUBSCRIPTION') return false;
-  if (!video.isWatched) return false;
-  // Podcasts are consumed once: the daily pass retires a viewed podcast immediately, while the
-  // watched-at+window rule keeps applying to every other subscription (owner request 2026-12-05).
-  if (isPodcast) return true;
-  if (video.watchedAt === null) return false;
+  if (video.source !== 'SUBSCRIPTION' && video.source !== 'IMPORT') return false;
+  // Podcasts are consumed once: a viewed episode leaves on the daily pass whatever its age.
+  if (isPodcast && video.isWatched) return true;
   const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
-  return video.watchedAt.getTime() <= cutoff.getTime();
+  if (!video.publishedAt) return true;
+  return video.publishedAt.getTime() <= cutoff.getTime();
 }
 
 export interface VideoPersistence {

@@ -113,35 +113,51 @@ describe('applyYoutubeProgress', () => {
 
 describe('retentionEligible', () => {
   const now = new Date('2026-11-08T12:00:00Z');
-  const watched = (daysAgo: number) => ({
-    isWatched: true,
-    watchedAt: new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000),
-    source: 'SUBSCRIPTION' as const,
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const video = (overrides: Partial<{
+    isWatched: boolean;
+    watchedAt: Date | null;
+    source: string;
+    publishedAt: Date | null;
+  }> = {}) => ({
+    isWatched: false,
+    watchedAt: null,
+    source: 'SUBSCRIPTION',
+    publishedAt: daysAgo(8),
+    ...overrides,
   });
 
-  it('retires a watched subscription video after the window', () => {
-    expect(retentionEligible(watched(8), now)).toBe(true);
-    expect(retentionEligible(watched(7), now)).toBe(true);
-    expect(retentionEligible(watched(6), now)).toBe(false);
+  it('retires a subscription video by publish age whether or not it was watched', () => {
+    // Owner request 2026-12-05 / report 2026-12-08: every YouTube video older than a week goes.
+    expect(retentionEligible(video({ publishedAt: daysAgo(8) }), now)).toBe(true);
+    expect(retentionEligible(video({ publishedAt: daysAgo(7) }), now)).toBe(true);
+    expect(retentionEligible(video({ publishedAt: daysAgo(6) }), now)).toBe(false);
+    expect(retentionEligible(video({ isWatched: true, watchedAt: daysAgo(1), publishedAt: daysAgo(9) }), now)).toBe(true);
   });
 
-  it('never retires unwatched or imported archive items', () => {
-    expect(retentionEligible({ isWatched: false, watchedAt: null, source: 'SUBSCRIPTION' }, now)).toBe(false);
-    expect(retentionEligible({ ...watched(30), source: 'IMPORT' }, now)).toBe(false);
-    expect(retentionEligible({ isWatched: true, watchedAt: null, source: 'SUBSCRIPTION' }, now)).toBe(false);
+  it('treats a missing publish date as past the cutoff', () => {
+    // Owner directive 2026-12-08: "You can assume that any video without Published at is past the cutoff."
+    expect(retentionEligible(video({ publishedAt: null }), now)).toBe(true);
+    expect(retentionEligible(video({ isWatched: true, watchedAt: daysAgo(1), publishedAt: null }), now)).toBe(true);
+  });
+
+  it('retires old imported archive rows too — they are videos on disk', () => {
+    expect(retentionEligible(video({ source: 'IMPORT', publishedAt: daysAgo(30) }), now)).toBe(true);
+    expect(retentionEligible(video({ source: 'IMPORT', publishedAt: null }), now)).toBe(true);
+    expect(retentionEligible(video({ source: 'IMPORT', publishedAt: daysAgo(2) }), now)).toBe(false);
   });
 
   it('honours a custom retention window', () => {
-    expect(retentionEligible(watched(3), now, 1)).toBe(true);
-    expect(retentionEligible(watched(3), now, 30)).toBe(false);
+    expect(retentionEligible(video({ publishedAt: daysAgo(3) }), now, 1)).toBe(true);
+    expect(retentionEligible(video({ publishedAt: daysAgo(3) }), now, 30)).toBe(false);
   });
 
-  it('retires a viewed podcast episode on the daily pass regardless of age', () => {
-    expect(retentionEligible(watched(0), now, 7, true)).toBe(true);
-    expect(retentionEligible(watched(2), now, 7, true)).toBe(true);
-    expect(retentionEligible(watched(30), now, 7, true)).toBe(true);
-    expect(retentionEligible({ isWatched: false, watchedAt: null, source: 'SUBSCRIPTION' }, now, 7, true)).toBe(false);
-    expect(retentionEligible({ ...watched(30), source: 'IMPORT' }, now, 7, true)).toBe(false);
+  it('retires a viewed podcast episode on the daily pass regardless of publish age', () => {
+    expect(retentionEligible(video({ isWatched: true, publishedAt: daysAgo(0) }), now, 7, true)).toBe(true);
+    expect(retentionEligible(video({ isWatched: true, publishedAt: null }), now, 7, true)).toBe(true);
+    // An unviewed podcast still follows the ordinary publish-age window.
+    expect(retentionEligible(video({ publishedAt: daysAgo(2) }), now, 7, true)).toBe(false);
+    expect(retentionEligible(video({ publishedAt: daysAgo(9) }), now, 7, true)).toBe(true);
   });
 });
 

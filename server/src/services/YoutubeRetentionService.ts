@@ -22,7 +22,9 @@ export interface RetentionVideo {
   isWatched: boolean;
   watchedAt: Date | null;
   source: string;
-  /** Source subscription; only podcast-shaped sources are retired on the watched state alone. */
+  /** Publish date; null counts as past the cutoff (owner directive 2026-12-08). */
+  publishedAt: Date | null;
+  /** Source subscription; only podcast-shaped sources are retried on the watched state alone. */
   subscriptionId?: number | null;
 }
 
@@ -46,7 +48,12 @@ export function planYoutubeRetention(
   const eligible = videos.filter((video) =>
     video.path !== null
     && retentionEligible(
-      { isWatched: video.isWatched, watchedAt: video.watchedAt, source: video.source },
+      {
+        isWatched: video.isWatched,
+        watchedAt: video.watchedAt,
+        source: video.source,
+        publishedAt: video.publishedAt,
+      },
       now,
       options.retentionDays ?? 7,
       video.subscriptionId != null && options.podcastSubscriptionIds?.has(video.subscriptionId) === true,

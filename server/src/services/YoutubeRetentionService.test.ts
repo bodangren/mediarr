@@ -15,9 +15,34 @@ const watchedOld = {
   isWatched: true,
   watchedAt: daysAgo(8),
   source: 'SUBSCRIPTION',
+  publishedAt: daysAgo(8),
 };
-const watchedFresh = { ...watchedOld, id: 2, watchedAt: daysAgo(2), path: '/data/Youtube/Dave Gray/New video [bbbbbbbbbbb].mp4' };
+const watchedFresh = {
+  ...watchedOld,
+  id: 2,
+  watchedAt: daysAgo(2),
+  publishedAt: daysAgo(2),
+  path: '/data/Youtube/Dave Gray/New video [bbbbbbbbbbb].mp4',
+};
 const archived = { ...watchedOld, id: 3, source: 'IMPORT', path: '/data/Youtube/Archive/old [ccccccccccc].mp4' };
+// Unwatched subscription video past the publish-age window: the owner reported these never left.
+const unwatchedOld = {
+  id: 6,
+  path: '/data/Youtube/Channel/Unwatched old [fffffffffff].mp4',
+  isWatched: false,
+  watchedAt: null,
+  source: 'SUBSCRIPTION',
+  publishedAt: daysAgo(30),
+};
+// Missing publish date: the owner directed that this counts as past the cutoff.
+const undatedOld = {
+  id: 7,
+  path: '/data/Youtube/Channel/Undated old [ggggggggggg].mp4',
+  isWatched: false,
+  watchedAt: null,
+  source: 'SUBSCRIPTION',
+  publishedAt: null,
+};
 
 function io(): { io: YoutubeRetentionInfra; moved: string[]; manifests: string[] } {
   const moved: string[] = [];
@@ -37,17 +62,12 @@ function io(): { io: YoutubeRetentionInfra; moved: string[]; manifests: string[]
 }
 
 describe('planYoutubeRetention', () => {
-  it('plans only watched subscription videos past the window', () => {
-    const plan = planYoutubeRetention([watchedOld, watchedFresh, archived], {
-      mediaRoot: '/data/Youtube',
-      quarantineRoot: '/data/Youtube/_quarantine',
-      now: NOW,
-    });
-    expect(plan.videos).toEqual([{
-      id: 1,
-      originalPath: watchedOld.path,
-      quarantinePath: '/data/Youtube/_quarantine/Dave Gray/Old video [aaaaaaaaaaa].mp4',
-    }]);
+  it('plans every video past the publish-age window, watched or not', () => {
+    const plan = planYoutubeRetention(
+      [watchedOld, watchedFresh, archived, unwatchedOld, undatedOld],
+      { mediaRoot: '/data/Youtube', quarantineRoot: '/data/Youtube/_quarantine', now: NOW },
+    );
+    expect(plan.videos.map((video) => video.id)).toEqual([1, 3, 6, 7]);
     expect(plan.plan.skipped).toEqual([]);
   });
 
@@ -59,6 +79,7 @@ describe('planYoutubeRetention', () => {
       watchedAt: daysAgo(1),
       source: 'SUBSCRIPTION',
       subscriptionId: 7,
+      publishedAt: daysAgo(1),
     };
     const plainFresh = { ...podcastVideo, id: 5, path: '/data/Youtube/Channel/Fresh [eeeeeeeeeee].mp4', subscriptionId: 8 };
     const plan = planYoutubeRetention([watchedOld, watchedFresh, archived, podcastVideo, plainFresh], {
@@ -67,7 +88,7 @@ describe('planYoutubeRetention', () => {
       now: NOW,
       podcastSubscriptionIds: new Set([7]),
     });
-    expect(plan.videos.map((video) => video.id)).toEqual([1, 4]);
+    expect(plan.videos.map((video) => video.id)).toEqual([1, 3, 4]);
   });
 
   it('respects a custom window', () => {

@@ -4,16 +4,18 @@ Spec: `spec.md`.
 
 ## Phase 1 — Separate the smoke budget from the failure budget [checkpoint: TBD]
 
-- [x] Task: Write the failing test in
+- [x] Task: Write the failing reporter test for the smoke budget — 8d281bb
       `clients/mediarr-client/test/shared/services/error_reporter_test.dart`: a smoke flood beyond
       its own budget must not spend the real-failure budget (a real failure reported afterwards is
       still delivered), and the smoke count itself stays capped. Red confirmed against HEAD: the
-      real failure was dropped once the single 60-report budget was spent on smoke. — 8d281bb
-- [x] Task: Split the budgets in `clients/mediarr-client/lib/shared/services/error_reporter.dart`
-      (`maxSmokeReportsPerSession` = 480, `canReportSmoke`, severity-aware check/increment). — 8d281bb
-- [x] Task: Measure — User Manual Verification 'Phase 1': `flutter test --no-pub` for the reporter
-      suite and the full client suite, `flutter analyze --no-pub`. Evidence: `error_reporter_test.dart`
-      7/7, full client suite **637 passed**, `flutter analyze --no-pub` **No issues found**. — 8d281bb
+      real failure was dropped once the single 60-report budget was spent on smoke.
+- [x] Task: Split the smoke and failure budgets in `error_reporter.dart` — 8d281bb
+      `clients/mediarr-client/lib/shared/services/error_reporter.dart`
+      (`maxSmokeReportsPerSession` = 480, `canReportSmoke`, severity-aware check/increment).
+- [x] Task: Measure — User Manual Verification 'Phase 1' — 8d281bb
+      `flutter test --no-pub` for the reporter suite and the full client suite, `flutter analyze
+      --no-pub`. Evidence: `error_reporter_test.dart` 7/7, full client suite **637 passed**,
+      `flutter analyze --no-pub` **No issues found**.
 - [~] Task: Ship the fix — build APK 164 / 1.4.6, publish with
       `automation/scripts/publish-client-update.sh`, install on the TV and re-assert HOME with
       `automation/scripts/tv-launcher-recover.sh`; verify the installed build logs smoke records past

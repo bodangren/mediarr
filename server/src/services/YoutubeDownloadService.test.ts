@@ -244,6 +244,66 @@ describe('YoutubeDownloadService', () => {
     expect(unlinked).toHaveLength(1);
   });
 
+  it('keeps partial files on a yt-dlp timeout so the next attempt resumes', async () => {
+    // Owner report 2026-12-08: long episodes never finished because the 600 s timeout deleted the
+    // .part files, so every retry restarted from zero.
+    const { store: s, calls } = store();
+    const { io, unlinked } = fakeIo(['A B unsafe title [aaaaaaaaaaa].f137.mp4.part']);
+    const timeout = Object.assign(new Error('Command failed: yt-dlp --no-playlist ...'), {
+      killed: true,
+      signal: 'SIGTERM',
+    });
+    const service = new YoutubeDownloadService({
+      root: '/data/Youtube',
+      run: async () => { throw timeout; },
+      runFfmpeg: async () => undefined,
+      fsOps: io,
+      probe: async () => ({ videoCodec: 'h264', height: 1080 } as never),
+    });
+
+    const result = await service.downloadOne(video, s);
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('timed out');
+    expect(unlinked).toEqual([]);
+    expect(calls.at(-1)).toContain('failed:1:');
+    expect(calls.at(-1)).toContain('timed out');
+  });
+
+  it('passes --continue so an interrupted transfer resumes instead of restarting', async () => {
+    const { store: s } = store();
+    const { io } = fakeIo(['A B unsafe title [aaaaaaaaaaa].mp4', 'A B unsafe title [aaaaaaaaaaa].jpg']);
+    const argsSeen: string[] = [];
+    const service = new YoutubeDownloadService({
+      retryPauseMs: 0,
+      root: '/data/Youtube',
+      run: async (args: string[]) => { argsSeen.push(...args); },
+      runFfmpeg: async () => undefined,
+      fsOps: io,
+      probe: async () => ({ videoCodec: 'h264', height: 1080 } as never),
+    });
+
+    await service.downloadOne(video, s);
+
+    expect(argsSeen).toContain('--continue');
+  });
+
+  it('still removes partial files when the failure is not a timeout', async () => {
+    const { store: s } = store();
+    const { io, unlinked } = fakeIo(['A B unsafe title [aaaaaaaaaaa].mp4.part']);
+    const service = new YoutubeDownloadService({
+      root: '/data/Youtube',
+      run: async () => { throw new Error('ERROR: [youtube] aaaaaaaaaaa: Video unavailable'); },
+      runFfmpeg: async () => undefined,
+      fsOps: io,
+      probe: async () => ({ videoCodec: 'h264', height: 1080 } as never),
+    });
+
+    await service.downloadOne(video, s);
+
+    expect(unlinked).toHaveLength(1);
+  });
+
   it('does not mark AVAILABLE when yt-dlp silently writes no file', async () => {
     const { store: s, calls } = store();
     const { io } = fakeIo([]);

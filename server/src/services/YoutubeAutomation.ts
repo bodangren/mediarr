@@ -299,8 +299,10 @@ export function shouldRequeueLegacyBotFailure(error: string | null): boolean {
  * cookies refresh, so abandoning a video forever would be wrong.
  */
 export function retryDelayMs(attempts: number): number {
-  if (attempts > 3) return 7 * 24 * 60 * 60 * 1000;
-  const steps = [30 * 60 * 1000, 6 * 60 * 60 * 1000, 24 * 60 * 60 * 1000];
+  // Capped at one day: a row that keeps failing still deserves a daily re-check, and the old
+  // week-long tail parked long episodes for days (owner report 2026-12-08).
+  if (attempts > 4) return 24 * 60 * 60 * 1000;
+  const steps = [30 * 60 * 1000, 2 * 60 * 60 * 1000, 6 * 60 * 60 * 1000, 24 * 60 * 60 * 1000];
   const index = Math.max(0, Math.min(steps.length - 1, attempts - 1));
   return steps[index]!;
 }
@@ -311,14 +313,26 @@ export function isTransientFormatFailure(error: string | null | undefined): bool
 }
 
 /**
- * When to retry a failed download. Format availability is a *transient* site-side flake (and a
- * broken yt-dlp release fails every episode the same way), so it retries within the hour however
- * many attempts have piled up; every other failure walks the {@link retryDelayMs} ladder. Both the
- * scheduled worker and the manual download route must use this, or a manual retry parks an episode
- * for a week (measured 2026-11-25: two rows at attempts 27/13, retryAt +7 days).
+ * Failures that are worth retrying soon: format flakes, timeouts (the partial transfer is kept and
+ * resumed), and network errors. A long episode on a slow link hits several of these before it
+ * completes, so each one must cost minutes — not a day (owner report 2026-12-08).
+ */
+export function isTransientDownloadFailure(error: string | null | undefined): boolean {
+  if (typeof error !== 'string') return false;
+  if (error.includes('Requested format is not available')) return true;
+  return /timed out|timeout|Read timed out|Connection reset|connection reset|ECONNRESET|ETIMEDOUT|Unable to download|Temporary failure in name resolution|network is unreachable/i
+    .test(error);
+}
+
+/**
+ * When to retry a failed download. Format availability, timeouts and network errors are *transient*
+ * (and a broken yt-dlp release fails every episode the same way), so they retry within the hour
+ * however many attempts have piled up; every other failure walks the {@link retryDelayMs} ladder.
+ * Both the scheduled worker and the manual download route must use this, or a manual retry parks an
+ * episode for a week (measured 2026-11-25: two rows at attempts 27/13, retryAt +7 days).
  */
 export function downloadFailureRetryAt(error: string, attempts: number, now = Date.now()): Date {
-  return new Date(now + (isTransientFormatFailure(error) ? 30 * 60 * 1000 : retryDelayMs(attempts)));
+  return new Date(now + (isTransientDownloadFailure(error) ? 30 * 60 * 1000 : retryDelayMs(attempts)));
 }
 
 /**

@@ -8,7 +8,8 @@ import * as schema from '../db/schema';
  * Import the pre-existing `/data/Youtube` archive (track feature_youtube_library_20261107, Phase 4).
  *
  * These 262 files predate the library: they are unmanaged history, so they import with
- * `source: IMPORT` and are never retention-eligible (gate G9). Titles/runtime come from the Kodi-style
+ * `source: IMPORT`; they were originally excluded from retention (gate G9) but the owner's 2026-12-08
+ * report counts them as videos on disk, so publish-age retention now covers them too. Titles/runtime come from the Kodi-style
  * `.nfo` sidecars that already sit next to each file, so no filename regex guessing is needed.
  */
 

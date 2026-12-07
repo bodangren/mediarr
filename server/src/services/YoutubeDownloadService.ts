@@ -59,6 +59,39 @@ export function canRemuxToTv(probe: MediaProbe | null): boolean {
   return true;
 }
 
+/** yt-dlp's own timeout when the caller does not pass `timeoutMs`. */
+export const DOWNLOAD_TIMEOUT_MS = 600_000;
+
+/** True when the yt-dlp child was killed by its timeout (not a tool-side error). */
+export function isDownloadTimeout(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as { killed?: unknown; signal?: unknown; code?: unknown; message?: unknown };
+  if (record.killed === true) return true;
+  if (typeof record.signal === 'string' && record.signal.length > 0) return true;
+  if (record.code === 'ETIMEDOUT') return true;
+  const message = typeof record.message === 'string' ? record.message : String(record.message ?? '');
+  return /timed out|timeout/i.test(message) && /Command failed|yt-dlp/i.test(message);
+}
+
+/**
+ * The stored failure must name the cause: a bare `Command failed: <the whole command line>` told the
+ * operator nothing (measured 2026-12-08 on rows 1117/1110/1111 — 417 chars of command, no reason).
+ */
+export function describeDownloadError(
+  error: unknown,
+  options: { timedOut: boolean; timeoutMs: number },
+): string {
+  const base = error instanceof Error ? error.message : String(error);
+  if (options.timedOut) {
+    return `yt-dlp timed out after ${Math.round(options.timeoutMs / 1000)}s; `
+      + 'partial transfer kept so the next attempt resumes';
+  }
+  const stderr = typeof (error as { stderr?: unknown })?.stderr === 'string'
+    ? ((error as { stderr: string }).stderr).trim().split('\n').filter(Boolean).slice(-3).join(' | ')
+    : '';
+  return stderr.length > 0 && !base.includes(stderr) ? `${base} :: ${stderr.slice(-400)}` : base;
+}
+
 export interface DownloadOptions {
   root: string;
   ytDlpPath?: string;
@@ -230,6 +263,9 @@ export class YoutubeDownloadService {
         ...youtubeAuthArgs(),
         '--no-playlist',
         '--no-warnings',
+        // An interrupted transfer must resume: long episodes on a slow link do not fit in one
+        // timeout, and restarting them from zero is why they never completed (owner report 2026-12-08).
+        '--continue',
         '-f', format,
         '--write-info-json',
         '--write-thumbnail',
@@ -302,8 +338,14 @@ export class YoutubeDownloadService {
       }
       if (!downloaded) throw new Error('every download strategy failed');
     } catch (error) {
-      await this.cleanupPartial(directory, video.videoId);
-      const message = error instanceof Error ? error.message : String(error);
+      // A timeout means the transfer is simply not finished: keep the `.part` files so the next
+      // attempt resumes where this one stopped. Any other failure cleans up, as before.
+      const timedOut = isDownloadTimeout(error);
+      if (!timedOut) await this.cleanupPartial(directory, video.videoId);
+      const message = describeDownloadError(error, {
+        timedOut,
+        timeoutMs: this.options.timeoutMs ?? DOWNLOAD_TIMEOUT_MS,
+      });
       await store.markFailed(video.id, message);
       return { ok: false, error: message };
     }

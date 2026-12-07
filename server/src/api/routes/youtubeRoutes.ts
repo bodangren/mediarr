@@ -249,7 +249,7 @@ export function registerYoutubeRoutes(app: FastifyInstance, deps: ApiDependencie
     return sendSuccess(reply, receipt);
   });
 
-  /** Import the pre-existing /data/Youtube archive as unmanaged history (never retention-eligible). */
+  /** Import the pre-existing /data/Youtube archive as unmanaged history (age retention still applies). */
   app.post('/api/libraries/youtube/import', async (request, reply) => {
     const body = (request.body ?? {}) as { dryRun?: boolean };
     const result = await importYoutubeArchive(drizzle, {

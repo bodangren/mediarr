@@ -14,8 +14,16 @@ Spec: `spec.md`.
 - [x] Task: Measure — User Manual Verification 'Phase 1' — b1761e8c
       YouTube suites and `npx tsc -p server/tsconfig.json --noEmit`.
       Evidence: `npx vitest run server/src/services/Youtube` **22 files / 118 passed**; server tsc clean.
-- [ ] Task: Run the retention pass on the live library: dry run, then live, and report how many old
+- [x] Task: Run the retention pass on the live library: dry run, then live, and report how many old
       files moved to `/data/Youtube/_quarantine` (DB rows `QUARANTINED`, receipt line written).
+      Engine restarted on the new code (playback idle, health 200 in 12 ms). Dry run: 663 candidates.
+      Live: **663 moved, 0 failed, 0 skipped** — library went from 681 `AVAILABLE` rows / 433 media
+      files to **18** fresh rows and 18 files; 664 rows now `QUARANTINED`, receipt written to
+      `/config/youtube-retention-receipts.jsonl` (80 GB under `/data/Youtube/_quarantine`).
+      Junk left behind by the old pipeline was cleared too: 89 orphan/stale media files (5.8 GB) and
+      1325 sidecars (1.2 GB) whose video no longer exists moved to `_quarantine/_loose/` with a
+      receipt in `/config/youtube-loose-quarantine-receipts.jsonl`; every remaining `AVAILABLE` row
+      still resolves to a file on disk. — b1761e8c
 
 ## Phase 2 — Long downloads resume instead of parking for a week [checkpoint: TBD]
 

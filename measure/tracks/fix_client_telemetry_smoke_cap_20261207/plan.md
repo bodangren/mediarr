@@ -20,8 +20,10 @@ Spec: `spec.md`.
       `automation/scripts/publish-client-update.sh`, install on the TV and re-assert HOME with
       `automation/scripts/tv-launcher-recover.sh`; verify the installed build logs smoke records past
       the 60th report of its process. Built + published 2026-12-07 07:45 (sha256 `714f3a22…`, manifest
-      versionCode 164); **install pending — the box is off** (`No route to host`, ARP FAILED), so the
-      silent updater / next triage window installs it when the TV is reachable.
+      versionCode 164); **installed 2026-12-07 19:00** (`adb install -r` Success on
+      `192.168.10.60:5555`, `dumpsys` reports `versionCode=164 / versionName=1.4.6`, HOME re-asserted
+      to `com.mediarr.mediarr_client/.MainActivity`). Live check remaining: the next playback session
+      must log smoke probes past the 60th report of its process.
 
 ## Phase 2 — Record and close
 

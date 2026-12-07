@@ -1,0 +1,1 @@
+YouTube retention by publish age: retentionEligible now uses publishedAt (null = past cutoff per owner 2026-12-08) for SUBSCRIPTION and IMPORT rows; viewed podcasts immediate; wired through planYoutubeRetention/runRetention. Tests 118 passed, tsc clean.

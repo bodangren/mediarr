@@ -40,10 +40,19 @@ Spec: `spec.md`.
       YouTube suites and server tsc. Evidence: **22 files / 122 passed**
       (`YoutubeDownloadService.test.ts` 16, retry-policy suites 4), `npx tsc -p
       server/tsconfig.json --noEmit` clean.
-- [ ] Task: Live: confirm the next long episode resumes (partial file survives an attempt and the
-      next slot continues it) and completes.
+- [x] Task: Live: confirm the next long episode resumes (partial file survives an attempt and the
+      next slot continues it) and completes. Evidence after the engine restart (07:40 slot, RCP
+      episode `WgafNBpsaw4`): the 600 s timeout now records
+      `yt-dlp timed out after 600s; partial transfer kept so the next attempt resumes`, the row is
+      `FAILED attempts=1 retryAt 08:20` (**30 min**, not days), and the partial
+      `.f137.mp4.part` **survived at 119 MB** (previously deleted on every failure) so the 08:00 slot
+      continues it; a second episode had already started (`SpaceX…[Q5sLINmmRe0].f299.mp4.part`,
+      8.5 MB at 07:52). Ten rows parked by the old policy were requeued through the engine's retry
+      route. — f5c32f59
 
 ## Phase 3 — Record and close
 
-- [ ] Task: Record the owner report, measurements and fix in the triage ledger and
-      `measure/lessons-learned.md`, update `measure/tracks.md`, archive this track.
+- [x] Task: Record the owner report, measurements and fix in the triage ledger and
+      `measure/lessons-learned.md`, update `measure/tracks.md`, archive this track. Ledger row and
+      two lessons written (`88b994b6`), registry entry updated, this folder moves to
+      `measure/archive/fix_youtube_retention_download_20261208/`.

@@ -1,0 +1,1 @@
+Resumable YouTube downloads: --continue, keep partials on timeout, transient timeout/network retry in 30 min, ladder capped at 24 h, diagnosable error message. Tests 122 passed, tsc clean.

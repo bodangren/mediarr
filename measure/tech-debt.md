@@ -89,3 +89,18 @@ During the B9b engine validation a 129 MB torrent finished (progress 1.0, valid 
 only flips state for torrents that carry a `movieId`/`episodeId`. Real grabs always carry context, so
 this only affects validation/manual additions; if that path is ever exposed in the SPA, give the
 completion handler a terminal state for context-less torrents.
+
+## The internal WebTorrent client can starve the engine's event loop (2026-12-08)
+
+Measured on 2026-12-08 19:29: the engine held **90 % of one core** and logged 2–6 s `[event-loop] stalled`
+lines (13 s max) while `. On a CPU profile (V8 inspector, 6 s sample) the burn sat entirely in webtorrent:
+`garbage collector 41 %`, `createUnsafeBuffer 20 %`, `lib/decode`, `lib/peer`, `lib/rarity-map`,
+`torrent.js:_drain`. Only **three** `seeding` torrent rows existed (added 03:40, dead trackers
+`opentracker.i2p.rocks`, DHT `No nodes to query`), uploading 1–5 kB/s — so the cost is the client's
+announce/peer retry churn, not real traffic. Consequence: `GET /api/playback/session` answered after 2.4 s
+and the TV's 4 s playback-session beacon timed out twice during a live viewing session.
+
+Paused the three seeding torrents as the live mitigation (CPU → ~20 %, health 1.4 ms). Durable fix still
+open: bound WebTorrent's connection/DHT activity (`maxConns`, DHT off or backoff for dead trackers) or stop
+seeding through the internal engine now that Transmission is the delivery path. Any change must keep the
+RSS/wanted acquisition path working.

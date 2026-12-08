@@ -1,0 +1,1 @@
+Triage P1: playback-session 4 s receiveTimeouts caused by WebTorrent event-loop starvation (90% CPU, profile-attributed); paused 3 seeding torrents live, engine responsive; durable fix in tech-debt.

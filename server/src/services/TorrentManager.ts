@@ -61,6 +61,23 @@ const SQLITE_INT_MAX = 2_147_483_647;
  * Singleton manager that wraps the WebTorrent client and handles
  * lifecycle events including persistence via TorrentRepository.
  */
+/**
+ * Options for the internal WebTorrent client.
+ *
+ * Triage 2026-12-08: the client was built with webtorrent's defaults (55 connections, uTP, local
+ * service discovery, UPnP/PMP NAT traversal) and burned ~90 % of a core while merely *seeding* three
+ * completed torrents whose trackers are dead — GC and buffer churn starved the event loop until the
+ * TV's 4 s playback-session beacon timed out. Pausing the seeds dropped the process to ~5 % of a core.
+ * Acquisition through trackers does not need any of that machinery, so the client is bounded instead.
+ */
+export const WEBTORRENT_OPTIONS = {
+  maxConns: 15,
+  utp: false,
+  lsd: false,
+  natUpnp: false,
+  natPmp: false,
+} as const;
+
 export class TorrentManager extends EventEmitter {
   private static instance: TorrentManager | null = null;
 
@@ -119,7 +136,7 @@ export class TorrentManager extends EventEmitter {
 
     // @ts-ignore - webtorrent has no bundled types
     const { default: WebTorrent } = await import('webtorrent');
-    this.client = new WebTorrent();
+    this.client = new WebTorrent({ ...WEBTORRENT_OPTIONS });
     (this.client as any).on('error', (error: unknown) => {
       console.error('WebTorrent client error:', error);
     });

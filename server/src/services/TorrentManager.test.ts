@@ -688,6 +688,31 @@ describe('TorrentManager', () => {
     });
   });
 
+  describe('WebTorrent client construction', () => {
+    it('creates the client with bounded, quiet networking options', async () => {
+      // Triage 2026-12-08: with webtorrent's defaults the client burned ~90 % of a core while only
+      // seeding 3 dead-tracker torrents (GC 41 %, createUnsafeBuffer 20 % in a CPU profile), starving
+      // the loop until the TV's playback-session beacon timed out. The client must be bounded.
+      const repo = makeRepo();
+      const manager = TorrentManager.getInstance(repo as any);
+
+      await manager.initialize();
+
+      expect(wtMocks.WebTorrentCtor).toHaveBeenCalled();
+      const constructorCalls = (wtMocks.WebTorrentCtor as unknown as {
+        mock: { calls: unknown[][] };
+      }).mock.calls;
+      expect(constructorCalls.at(-1)?.[0]).toEqual({
+        maxConns: 15,
+        utp: false,
+        lsd: false,
+        natUpnp: false,
+        natPmp: false,
+      });
+      await manager.destroy();
+    });
+  });
+
   describe('loadExistingTorrents (via initialize)', () => {
     it('3.7 demotes excess downloading torrents to queued when maxActiveDownloads is 1', async () => {
       const repo = makeRepo();

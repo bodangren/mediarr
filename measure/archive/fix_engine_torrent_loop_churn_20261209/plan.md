@@ -14,11 +14,13 @@ Spec: `spec.md`.
       `npx vitest run server/src/services/TorrentManager.test.ts` + server tsc.
       Evidence: TorrentManager suite **59 passed** (TorrentManager+SeedingProtector 80 passed),
       `npx tsc -p server/tsconfig.json --noEmit` clean.
-- [~] Task: Live verification: restart the engine, unpause the seeding torrents, measure the
-      instantaneous CPU (jiffies/5 s) and health latency; confirm a normal acquisition still works.
-      Engine restarted on the fixed build (health 200; instantaneous CPU **0 jiffies/5 s**) and the
-      paused rows stay paused, but `PATCH /api/torrents/:hash/resume` returns 404 for them because a
-      restarted engine does not re-add paused torrents to the client — so the seeding-cost proof has
-      to come from the next RSS acquisition (or a manual add). Health 3.4 ms with everything quiet.
-- [ ] Task: Record the root cause, fix and measurements in the triage ledger and
+- [x] Task: Live verification: restart the engine, unpause the seeding torrents, measure the
+      instantaneous CPU and health latency; confirm a normal acquisition still works. — 7e2f7bb4
+      Engine restarted on the fixed build; the paused rows stayed paused (`PATCH …/resume` 404s —
+      a restarted engine does not re-add paused torrents), so the proof came from the next RSS
+      acquisition: torrent 11 started **seeding at 1.5 MB/s** and the real worker process
+      (`pgrep -P <main>`) used **57 CPU-jiffies per 10 s ≈ 5.7 % of one core** with health at
+      **1–8 ms**, versus ~106 % of a core before the fix while seeding at 1–5 kB/s. Acquisition
+      succeeded with the bounded client (the torrent downloaded then seeded).
+- [x] Task: Record the root cause, fix and measurements in the triage ledger and
       `measure/tech-debt.md`, update `measure/tracks.md`, archive this track.

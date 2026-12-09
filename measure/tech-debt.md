@@ -100,7 +100,14 @@ lines (13 s max) while `. On a CPU profile (V8 inspector, 6 s sample) the burn s
 announce/peer retry churn, not real traffic. Consequence: `GET /api/playback/session` answered after 2.4 s
 and the TV's 4 s playback-session beacon timed out twice during a live viewing session.
 
-Paused the three seeding torrents as the live mitigation (CPU → ~20 %, health 1.4 ms). Durable fix still
-open: bound WebTorrent's connection/DHT activity (`maxConns`, DHT off or backoff for dead trackers) or stop
-seeding through the internal engine now that Transmission is the delivery path. Any change must keep the
-RSS/wanted acquisition path working.
+Paused the three seeding torrents as the live mitigation (CPU → ~20 %, health 1.4 ms). **Fixed 2026-12-09
+(`7e2f7bb4`)** in track `fix_engine_torrent_loop_churn_20261209`: the client is constructed with
+`WEBTORRENT_OPTIONS` (`maxConns 15`, `utp: false`, `lsd: false`, `natUpnp: false`, `natPmp: false`). Live
+proof: a fresh RSS torrent downloaded and then seeded at **1.5 MB/s** while the worker used
+**57 CPU-jiffies per 10 s ≈ 5.7 % of one core** and health answered in 1–8 ms (pre-fix: ~106 % of a core
+while seeding at 1–5 kB/s).
+
+Still open from the same investigation: `folder-import` runs its **113 s library scan inline** after an
+import (see the comment at `server/src/serviceContainer.ts:1917`); measured 2026-12-09 11:00 with one
+imported folder: continuous 1–3.6 s event-loop stalls and `GET /api/health` at **7.6 s** for minutes. That
+scan needs to be chunked/yielded (or run out-of-process) before it can be called playback-safe.

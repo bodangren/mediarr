@@ -253,9 +253,11 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     _resolvedStreamUrl = widget.streamUrl;
     _resolvedTitle = widget.title;
     _playbackService = ref.read(playbackServiceProvider.notifier);
-    if (widget.progressReporter != null) {
-      _playbackService.progressReporter = widget.progressReporter;
-    }
+    // Always assign, including null: PlaybackService is app-wide and a previous screen's override
+    // (typically the YouTube reporter) would otherwise survive into this playback. Measured
+    // 2026-12-09: episode ids went to `/api/youtube/videos/<episode>/progress` (404) and
+    // `PlaybackProgress` never advanced because a YouTube screen had installed its reporter first.
+    _playbackService.progressReporter = widget.progressReporter;
     final service = _playbackService;
     _playbackSessionId = service.beginSession();
     _videoController = widget.videoController;

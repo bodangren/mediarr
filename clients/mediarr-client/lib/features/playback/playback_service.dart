@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../core/media/audio_focus.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -223,6 +224,14 @@ class PlaybackService extends StateNotifier<PlaybackState> {
 
   /// Overrides where progress is written. Null keeps the standard movie/episode endpoint.
   PlaybackProgressReporter? _progressReporter;
+
+  /// The reporter currently installed by the playback screen (exposed for tests).
+  ///
+  /// A stale non-null value here is the bug behind the 2026-12-09 episode-progress loss: the
+  /// YouTube screen's reporter stayed installed on this shared service and posted episode ids to the
+  /// YouTube endpoint, so `PlaybackProgress` never advanced.
+  @visibleForTesting
+  PlaybackProgressReporter? get progressReporterForTesting => _progressReporter;
 
   /// Decoder watchdog (owner report 2026-11-21): this TV decodes with
   /// `mediacodec-copy`, but after a while mpv can silently fall back to software

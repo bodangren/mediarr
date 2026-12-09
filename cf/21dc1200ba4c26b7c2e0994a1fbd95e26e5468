@@ -1,0 +1,1 @@
+Clear the shared PlaybackService progress reporter when a screen has no override (fixes episode progress posted to the YouTube endpoint and lost). Red-first widget test, playback suite 199 passed, analyze clean.

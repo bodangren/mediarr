@@ -1,0 +1,1 @@
+Bound the internal WebTorrent client (maxConns 15, utp/lsd/natUpnp/natPmp off) to stop seeding churn from starving the event loop; red-first test, 80 torrent tests green, tsc clean.

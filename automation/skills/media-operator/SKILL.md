@@ -99,7 +99,14 @@ udp://opentracker.i2p.rocks:6969/announce
 udp://47.ip-51-68-199.eu:6969/announce
 ```
 
-A pick counts as **queued** only when the torrent shows Availability > 0 and peers > 0. A DHT-only
+A pick counts as **queued** only when the torrent shows Availability > 0, peers > 0 **and verified
+bytes grow** (`Have`/verified > 0 within ~5 minutes). Peers and 100 % availability are not proof of a
+real swarm: on 2026-12-12 four separate TPB Moana (2016) 1080p releases (19–384 listed seeders, 100 %
+availability, 5–15 connected peers) each downloaded 10 MB–1.66 GB with **0 verified pieces** — fake
+swarms serving data that does not match their piece hashes. Same-hour control: a Debian netinst
+torrent verified 23.33 MB in 75 s with 44 peers, a complete local torrent rechecked 100 %, and
+SHA-256 write/read with dropped page cache matched, so the daemon, disk and network were healthy.
+Remove a 0-verified torrent instead of waiting, and treat its preallocation as reclaimable. A DHT-only
 add still at 0 peers after 20+ minutes is a dead pick, not a slow one — prefer a higher-seeded
 release. Do **not** restart, enable, or mask the daemon: it is the live queue and a restart drops
 every peer (a 2026-11-22 restart stalled the TWD fills). If it is ever down, record it as a blocker
@@ -151,8 +158,9 @@ For every torrent at 100 % in Idle/Seeding state, its files are under
 
 - No REST API calls, no database writes, no file deletes, no settings changes.
 - Never report a pick as success unless `transmission-remote -t <id> -i` shows it started with
-  Availability > 0 and peers > 0 (read-only `transmission-remote -l` as the cross-check); never report
-  an import unless `ffprobe` verified the destination.
+  Availability > 0, peers > 0 **and verified bytes > 0** (read-only `transmission-remote -l` as the
+  cross-check); peers/availability alone can be a fake swarm (four TPB Moana releases, 2026-12-12).
+  Never report an import unless `ffprobe` verified the destination.
 - Subtitles: see `automation/skills/zimuku-acquire/SKILL.md`; max 2 items per daily run.
 - Never reuse another item's subtitle alignment workdir. Every pack-derived sidecar must pass
   `automation/scripts/verify-zho-sidecars.py` before an import receipt claims it done.

@@ -105,6 +105,14 @@ release. Do **not** restart, enable, or mask the daemon: it is the live queue an
 every peer (a 2026-11-22 restart stalled the TWD fills). If it is ever down, record it as a blocker
 and escalate; do not rewire the pipeline around it in a run.
 
+**Size a pick against preallocated bytes, not the pre-add `df` (measured 2026-12-12).** Transmission
+preallocates the whole file when the torrent is added: a 1.75 GB YTS add dropped `/data` from 5.28 GiB
+to 3.65 GiB free within two minutes while the torrent still read `0 %`. On a 100 %-full volume, read
+`df` *after* the add as well as before, and keep ~2 GiB free after preallocation for the engine's own
+writes (thumbnails, sidecars, DB WAL shadow); below that margin choose a smaller release rather than
+skipping acquisition. When only oversized releases exist for the day's title, queue nothing for it and
+record the exact size/free-space numbers as the blocker.
+
 **Engine WebTorrent panel** (`SPA /settings/clients`): intended long-term owner, but **not a usable
 path on 2026-11-27** — the engine `Torrent` table has 0 rows (never used for a pick) and the bridge
 cannot load the SPA: `navigate http://127.0.0.1:5174/...` times out at 30 s although the engine

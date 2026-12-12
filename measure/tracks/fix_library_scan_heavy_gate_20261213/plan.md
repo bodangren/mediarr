@@ -21,4 +21,4 @@ Spec: `spec.md`.
       retry line for `library-scan` and that no `[event-loop] stalled` line names `library-scan`
       together with another heavy job.
 - [ ] Task: Record the finding in `measure/tech-debt.md`, update `measure/tracks.md`, and archive
-      this track.
+      this track. (tech-debt + tracks.md written in `44e04f32`; archive waits for the deploy task.)

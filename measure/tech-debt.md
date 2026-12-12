@@ -111,3 +111,21 @@ Still open from the same investigation: `folder-import` runs its **113 s library
 import (see the comment at `server/src/serviceContainer.ts:1917`); measured 2026-12-09 11:00 with one
 imported folder: continuous 1–3.6 s event-loop stalls and `GET /api/health` at **7.6 s** for minutes. That
 scan needs to be chunked/yielded (or run out-of-process) before it can be called playback-safe.
+
+## The nightly library scan bypassed the heavy-job gate (2026-12-13)
+
+`Scheduler.scheduleLibraryScan` registered the daily 02:00 scan with plain `this.schedule(...)`, while
+every other library-wide sweep went through `HeavyJobGate` (track `fix_engine_stall_playback_20261126`).
+Live engine, 2026-12-13 02:00–02:11: five `[event-loop] stalled` lines of **10.1–11.7 s**, each naming
+`library-scan` beside `subtitle-sync`; the process's session max stall was **13.3 s**. A stall that long
+is what makes stream opens and the client's 5 s requests fail. **Fixed 2026-12-13 (`a0f1b64a`)** in track
+`fix_library_scan_heavy_gate_20261213`: the scan body runs through `runExclusiveHeavyJob` with
+`retryOnIdle: true` (once-a-day correctness pass, so a deferral must wait rather than skip the day);
+red-first `Scheduler.test.ts` pins deferral + idle retry, 31 tests and tsc clean. Deploy waits for an
+idle playback session.
+
+Still open from the same triage: a running `youtube-download` pass does **not** stand down when playback
+starts — only a *new* heavy job is deferred by the gate. On 2026-12-12 21:45–21:56 a 1.2 GB YouTube
+download ran through the owner's viewing, with 266–731 ms stalls and the client's `videos/1139/stream`
+open failing plus two TCP connect timeouts (P2 burst in the triage ledger). Downloads should either
+pause/limit themselves while `PlaybackSessionRegistry` reports playback, or run at reduced priority.

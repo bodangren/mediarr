@@ -181,9 +181,10 @@ function scheduleHeavy(
   name: string,
   cronExpression: string,
   body: () => Promise<void>,
+  options: { retryOnIdle?: boolean } = {},
 ): void {
   scheduler.schedule(name, cronExpression, async () => {
-    await runExclusiveHeavyJob(gate, name, body, (message) => console.log(message));
+    await runExclusiveHeavyJob(gate, name, body, (message) => console.log(message), options);
   });
 }
 
@@ -1042,6 +1043,12 @@ export async function createServiceContainer(
       // The Running Man). This bounded pass registers those sidecars within 10
       // minutes without running the heavy full scan.
       let sidecarRegisterRunning = false;
+      // The pass is correctness-critical, not a skippable sweep: during the 02:00–05:00 ASR window
+      // `subtitle-sync` holds the single-flight gate 11–14 min of every 15 and `folder-import` takes
+      // the :23/:53 slots, so every 10-minute tick was deferred (measured 2026-12-13: last real
+      // sweep 01:53, ticks 02:03–03:03 all 1–14 ms) and a placed sidecar stayed invisible until the
+      // 18:00 scan. retryOnIdle re-runs it the moment the gate frees; it still never overlaps a
+      // heavy job, which is what the gate exists to prevent.
       scheduleHeavy(scheduler, heavyJobGate, 'subtitle-sidecar-register', '3,13,23,33,43,53 * * * *', async () => {
         if (sidecarRegisterRunning) return;
         sidecarRegisterRunning = true;
@@ -1067,8 +1074,8 @@ export async function createServiceContainer(
         } finally {
           sidecarRegisterRunning = false;
         }
-      });
-      console.log('Sidecar subtitle registration scheduled every 10 minutes.');
+      }, { retryOnIdle: true });
+      console.log('Sidecar subtitle registration scheduled every 10 minutes (retries when the gate frees).');
 
       // Episodes linked by the file linker never got EMBEDDED track rows (movies
       // imported through BulkImportService did), so a file with an English

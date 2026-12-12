@@ -121,8 +121,8 @@ Live engine, 2026-12-13 02:00–02:11: five `[event-loop] stalled` lines of **10
 is what makes stream opens and the client's 5 s requests fail. **Fixed 2026-12-13 (`a0f1b64a`)** in track
 `fix_library_scan_heavy_gate_20261213`: the scan body runs through `runExclusiveHeavyJob` with
 `retryOnIdle: true` (once-a-day correctness pass, so a deferral must wait rather than skip the day);
-red-first `Scheduler.test.ts` pins deferral + idle retry, 31 tests and tsc clean. Deploy waits for an
-idle playback session.
+red-first `Scheduler.test.ts` pins deferral + idle retry, 31 tests and tsc clean. **Deployed 2026-12-13
+07:00:25** (restart only after `playing:false`; new tier registers the scan through the gate).
 
 Still open from the same triage: a running `youtube-download` pass does **not** stand down when playback
 starts — only a *new* heavy job is deferred by the gate. On 2026-12-12 21:45–21:56 a 1.2 GB YouTube

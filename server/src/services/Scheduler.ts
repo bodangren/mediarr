@@ -2,6 +2,7 @@ import { schedule as cronSchedule, validate as cronValidate } from 'node-cron';
 import type { ScheduledTask } from 'node-cron';
 import type { SchedulerTaskStatus } from '../contracts/scheduler';
 import { addRunningJob, removeRunningJob } from '../utils/eventLoopMonitor';
+import { HeavyJobGate, runExclusiveHeavyJob } from './HeavyJobGate';
 
 export {
   SCHEDULER_TASK_STATUS_VALUES,
@@ -643,6 +644,13 @@ export class Scheduler {
    * Schedule daily library scan to reconcile DB with filesystem. The optional
    * afterScan hook (metadata artwork backfill) runs only when the scan itself
    * succeeded; a failed scan must not pile provider traffic on a broken state.
+   *
+   * `heavy` routes the body through the shared single-flight gate: the scan walks
+   * the whole USB library and must never overlap a download, a subtitle sweep or a
+   * thumbnail pass (measured 2026-12-13 02:04–02:11: 10.1–11.7 s event-loop stalls
+   * while `subtitle-sync` ran beside it). It is a once-a-day correctness pass, so
+   * `retryOnIdle` is what the caller wants: a deferral waits for the gate to free
+   * instead of silently skipping the day.
    */
   scheduleLibraryScan(
     libraryScanService: {
@@ -652,15 +660,29 @@ export class Scheduler {
     name = 'library-scan',
     cronExpression = '0 2 * * *',
     afterScan?: () => Promise<unknown>,
+    heavy?: { gate: HeavyJobGate; retryOnIdle?: boolean },
   ): void {
     this.schedule(name, cronExpression, async () => {
-      const settings = await settingsProvider.get();
-      const movieRootFolder = settings.mediaManagement?.movieRootFolder ?? '';
-      const tvRootFolder = settings.mediaManagement?.tvRootFolder ?? '';
-      await libraryScanService.scanAll({ movieRootFolder, tvRootFolder });
-      if (afterScan) {
-        await afterScan();
+      const body = async () => {
+        const settings = await settingsProvider.get();
+        const movieRootFolder = settings.mediaManagement?.movieRootFolder ?? '';
+        const tvRootFolder = settings.mediaManagement?.tvRootFolder ?? '';
+        await libraryScanService.scanAll({ movieRootFolder, tvRootFolder });
+        if (afterScan) {
+          await afterScan();
+        }
+      };
+      if (!heavy) {
+        await body();
+        return;
       }
+      await runExclusiveHeavyJob(
+        heavy.gate,
+        name,
+        body,
+        (message) => console.log(message),
+        heavy.retryOnIdle === undefined ? {} : { retryOnIdle: heavy.retryOnIdle },
+      );
     });
   }
 

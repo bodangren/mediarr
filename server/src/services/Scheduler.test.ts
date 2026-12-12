@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Scheduler } from './Scheduler';
+import { HeavyJobGate } from './HeavyJobGate';
 
 // Spy on node-cron so we can assert call args and inspect the registered task handles.
 const cronSpy = vi.hoisted(() => {
@@ -98,6 +99,48 @@ describe('Scheduler core contract', () => {
         movieRootFolder: '/movies',
         tvRootFolder: '/tv',
       });
+    });
+
+    it('scheduleLibraryScan defers to a held gate and reruns once it frees', async () => {
+      const gate = new HeavyJobGate();
+      expect(gate.tryEnter('subtitle-sync')).toBe(true);
+      const libraryScanService = { scanAll: vi.fn().mockResolvedValue(undefined) };
+      const settingsProvider = {
+        get: vi.fn().mockResolvedValue({
+          mediaManagement: { movieRootFolder: '/movies', tvRootFolder: '/tv' },
+        }),
+      };
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        scheduler.scheduleLibraryScan(
+          libraryScanService,
+          settingsProvider,
+          'library-scan',
+          undefined,
+          undefined,
+          { gate, retryOnIdle: true },
+        );
+
+        await scheduler.runNow('library-scan');
+        // The scan is a once-a-day correctness pass: it must not run under a heavy job...
+        expect(libraryScanService.scanAll).not.toHaveBeenCalled();
+
+        gate.leave('subtitle-sync');
+        // ...but the idle retry must run it once the gate frees.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(libraryScanService.scanAll).toHaveBeenCalledTimes(1);
+        expect(libraryScanService.scanAll).toHaveBeenCalledWith({
+          movieRootFolder: '/movies',
+          tvRootFolder: '/tv',
+        });
+        expect(logSpy).toHaveBeenCalledWith(
+          expect.stringContaining('library-scan: retrying after the gate freed'),
+        );
+      } finally {
+        logSpy.mockRestore();
+        gate.leave('library-scan');
+      }
     });
 
     it('scheduleTargetedSubtitleSearch registers subtitle-targeted-search with daily 03:00 and passes recentDays=7', async () => {

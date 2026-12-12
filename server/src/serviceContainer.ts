@@ -1324,6 +1324,10 @@ export async function createServiceContainer(
             `Metadata refresh completed: ${summary.moviesRefreshed} movie(s), ${summary.seriesRefreshed} series refreshed, ${summary.failures} failure(s).`,
           );
         },
+        // Single-flight with every other library-wide sweep; a deferral retries when the
+        // gate frees instead of skipping the day (2026-12-13: 10–13 s loop stalls while
+        // `subtitle-sync` ran beside the scan).
+        { gate: heavyJobGate, retryOnIdle: true },
       );
       console.log('Library scan scheduled daily at 2 AM.');
 

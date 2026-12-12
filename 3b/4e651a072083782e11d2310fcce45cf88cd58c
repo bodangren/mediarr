@@ -1,0 +1,24 @@
+Verification report — Phase 1 (sidecar registration vs the heavy-job gate)
+
+Automated tests (announced before running):
+  npx vitest run server/src/services/HeavyJobGate.test.ts server/src/services/LibraryScanService.sidecar.test.ts
+  -> Test Files 2 passed (2); Tests 14 passed (14) — HeavyJobGate 8 (3 new: retry-after-release,
+     default-no-retry regression, per-job dedupe) + LibraryScanService.sidecar 6.
+  npx tsc -p server/tsconfig.json --noEmit -> exit 0.
+
+Red phase confirmed before implementation: the two new retry tests failed with
+'test (...) expected "vi.fn()" to be called 1 times, but got 0 times'.
+
+Live verification (the friction was measured on the real engine + library, not a mock):
+  before — last durationMs>2000 register sweep 01:53 (6,829 ms); ticks 02:03-03:03 all 0-14 ms
+           ('deferred while subtitle-sync|folder-import...'); S04E09/E10 sidecars on disk since
+           02:35/02:44 with 0 VariantSubtitleTrack rows.
+  deploy — systemctl --user restart mediarr.service at 03:07:31; active; new log line
+           'Sidecar subtitle registration scheduled every 10 minutes (retries when the gate frees)'.
+  after  — 03:13:00 tick deferred by subtitle-sync (133 ms) and retried automatically:
+           03:20:09 'subtitle-sidecar-register: retrying after the gate freed';
+           03:20:20 sweep 11,325 ms for 4,389 variants; 'Sidecar subtitles: 3 track(s) registered'.
+           sqlite3 -readonly: E09 zho EXTERNAL 48,304 B; E10 29,385 B; E11 44,241 B.
+
+Files: server/src/services/HeavyJobGate.ts, HeavyJobGate.test.ts, serviceContainer.ts (c0600399);
+measure track spec/plan, tracks.md, friction-ledger.jsonl.

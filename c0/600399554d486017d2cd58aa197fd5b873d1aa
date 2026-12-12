@@ -1,0 +1,19 @@
+Task: Let a deferred subtitle-sidecar-register sweep run when the gate frees.
+
+Problem: the 10-minute register sweep was deferred in every tick while subtitle-sync
+(11-14 min of every 15) or folder-import held the single-flight HeavyJobGate. Measured
+2026-12-13 02:03-03:03: last real sweep 01:53, every tick after deferred in 1-14 ms;
+American Dad S04E09/E10 .zho.srt existed since 02:35/02:44 with 0 VariantSubtitleTrack
+rows. A placed sidecar stayed invisible to the TV until the 18:00 library scan.
+
+Change: HeavyJobGate.onIdle(job, callback) queues one wake-up per job when the holder
+releases (deduped). runExclusiveHeavyJob(..., { retryOnIdle: true }) queues a single
+retry for the next gate release and re-queues if it loses the race, logging
+'retrying after the gate freed'. scheduleHeavy passes the option through and only
+subtitle-sidecar-register opts in - every other job keeps skip-the-cycle semantics.
+
+Files: server/src/services/HeavyJobGate.ts, server/src/services/HeavyJobGate.test.ts,
+server/src/serviceContainer.ts.
+
+Tests: red-first cases added for retry-after-release, default-no-retry and per-job
+dedupe; HeavyJobGate 8/8 + LibraryScanService.sidecar 6/6 pass; server tsc clean.

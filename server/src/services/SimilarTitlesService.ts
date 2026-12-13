@@ -59,6 +59,32 @@ function posterUrl(pathValue: string | null | undefined): string | null {
  * into a 500 (client triage 2026-12-13: `HTTP 500 GET /api/series/58/similar :: fetch failed`). Keep
  * the annotated list per media row and let the row hide instead of erroring.
  */
+/**
+ * Node's `fetch` reports almost every transport problem as a bare `fetch failed`, which is useless
+ * in a log line; unwrap the cause chain so the warning names DNS/TLS/reset/timeout.
+ */
+function describeFailure(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const parts: string[] = [error.message];
+  let cause: unknown = (error as { cause?: unknown }).cause;
+  for (let depth = 0; cause && depth < 3; depth += 1) {
+    if (cause instanceof AggregateError) {
+      const inner = cause.errors?.[0];
+      parts.push(inner instanceof Error ? inner.message : String(inner));
+      cause = (inner as { cause?: unknown } | undefined)?.cause;
+      continue;
+    }
+    if (cause instanceof Error) {
+      parts.push(cause.message);
+      cause = (cause as { cause?: unknown }).cause;
+      continue;
+    }
+    parts.push(String(cause));
+    break;
+  }
+  return [...new Set(parts.filter((part) => part.length > 0))].join(' :: ');
+}
+
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 256;
 
@@ -133,7 +159,7 @@ export class SimilarTitlesService {
       return items.slice(0, Math.max(1, limit));
     } catch (error) {
       if (error instanceof ValidationError) throw error;
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = describeFailure(error);
       if (entry) {
         console.warn(
           `similar titles(${key}): refresh failed (${reason}); serving cached results from ${new Date(entry.at).toISOString()}.`,

@@ -1,0 +1,1 @@
+fix_http_dns_retry_20261213: single GET retry on transport-level DNS failures.

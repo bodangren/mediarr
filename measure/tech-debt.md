@@ -129,3 +129,18 @@ starts — only a *new* heavy job is deferred by the gate. On 2026-12-12 21:45�
 download ran through the owner's viewing, with 266–731 ms stalls and the client's `videos/1139/stream`
 open failing plus two TCP connect timeouts (P2 burst in the triage ledger). Downloads should either
 pause/limit themselves while `PlaybackSessionRegistry` reports playback, or run at reduced priority.
+
+## The LAN resolver intermittently fails, so the engine retries one GET (2026-12-13)
+
+Measured 15:07 on 2026-12-13: five Node `fetch` calls to `api.themoviedb.org` produced one
+`getaddrinfo EAI_AGAIN` after 10.1 s and four successes (283–3035 ms). The same flake appeared as
+`fetch failed` 500s on `GET /api/series/58/similar` (the client saw a server error on the TV's "More
+like this" row) and as `Could not resolve host: github.com` on git pushes. **Mitigated 2026-12-13
+(`6f7d9766`)** in track `fix_http_dns_retry_20261213`: `HttpClient.get` retries once after 250 ms for
+origin-unreached transport errors (DNS/connect/reset), POST and our own timeout abort excluded; 5 new
+tests. Deployed 15:09 and the same series call returned 12 items (repeat call 36 ms from cache).
+
+Still open as the real fix: the host resolver is a single upstream (`192.168.10.1` via
+systemd-resolved). Adding a second upstream (e.g. `1.1.1.1`) or caching DNS locally would remove the
+flake instead of retrying it; that is a host network change and needs the owner's call. The retry also
+masks the flake in the `Could not resolve host` form for interactive git only if the push is retried.

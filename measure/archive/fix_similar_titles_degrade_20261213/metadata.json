@@ -1,0 +1,10 @@
+{
+  "track": "fix_similar_titles_degrade_20261213",
+  "title": "\"More like this\" must not 500 when TMDB hiccups",
+  "phases": 1,
+  "actual_tasks": 5,
+  "completed_tasks": 5,
+  "checkpoints": ["79a2cb7a", "6f7d9766"],
+  "commits": ["79a2cb7a", "7c6fd5b8"],
+  "archived_at": "2026-12-13"
+}

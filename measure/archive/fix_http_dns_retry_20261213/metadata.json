@@ -1,0 +1,10 @@
+{
+  "track": "fix_http_dns_retry_20261213",
+  "title": "The engine must survive a one-second DNS hiccup",
+  "phases": 1,
+  "actual_tasks": 5,
+  "completed_tasks": 5,
+  "checkpoints": ["6f7d9766"],
+  "commits": ["6f7d9766"],
+  "archived_at": "2026-12-13"
+}

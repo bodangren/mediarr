@@ -85,7 +85,7 @@ export class HttpClient {
 
   async get(
     url: string,
-    options: { headers?: Record<string, string> } = {},
+    options: { headers?: Record<string, string>; timeoutMs?: number } = {},
     fetchFn: FetchFn = globalThis.fetch,
   ): Promise<HttpResponse> {
     try {
@@ -99,11 +99,14 @@ export class HttpClient {
 
   private async getOnce(
     url: string,
-    options: { headers?: Record<string, string> },
+    options: { headers?: Record<string, string>; timeoutMs?: number },
     fetchFn: FetchFn,
   ): Promise<HttpResponse> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeout);
+    // A caller with a shorter budget than the client's (e.g. the TV's 30 s detail-screen request)
+    // must fail fast and degrade instead of passing the timeout up as a client-visible hang.
+    const budget = Math.max(1, options.timeoutMs ?? this.timeout);
+    const timer = setTimeout(() => controller.abort(), budget);
 
     try {
       const response = await fetchFn(url, {

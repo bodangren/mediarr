@@ -88,6 +88,14 @@ function describeFailure(error: unknown): string {
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 256;
 
+/**
+ * The TV aborts a detail-screen request after 30 s (`receiveTimeout`), and series detail needs up to
+ * three TMDB calls (TVDB→TMDB find, recommendations, similar). Budget each call so the worst case
+ * (8 s + 250 ms retry + 8 s) stays inside that window and the row hides instead of hanging; a cache
+ * hit never touches TMDB at all.
+ */
+const TMDB_CALL_TIMEOUT_MS = 8_000;
+
 interface CacheEntry {
   items: SimilarTitle[];
   at: number;
@@ -193,7 +201,7 @@ export class SimilarTitlesService {
       apiKey,
       ['external_source=tvdb_id'],
     );
-    const response = await this.httpClient.get(request.url, { headers: request.headers });
+    const response = await this.httpClient.get(request.url, { headers: request.headers, timeoutMs: TMDB_CALL_TIMEOUT_MS });
     if (!response.ok) return null;
     const body = JSON.parse(response.body) as { tv_results?: Array<{ id?: number }> };
     const found = body.tv_results?.[0]?.id;
@@ -221,7 +229,7 @@ export class SimilarTitlesService {
       throw new ValidationError('TMDB API Key is missing. Please configure it in settings.');
     }
     const request = buildTMDBRequest(TMDB_BASE_URL, path, apiKey, ['page=1']);
-    const response = await this.httpClient.get(request.url, { headers: request.headers });
+    const response = await this.httpClient.get(request.url, { headers: request.headers, timeoutMs: TMDB_CALL_TIMEOUT_MS });
     if (!response.ok) {
       throw new ProviderUnavailableError(`Failed to fetch similar titles from TMDB: ${response.status}`);
     }

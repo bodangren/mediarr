@@ -56,6 +56,19 @@ describe('HttpClient transport retry', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it('honours a per-request timeout shorter than the client default', async () => {
+    const fetchFn = vi.fn((_url: string, init?: { signal?: AbortSignal }) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+    }));
+    const client = new HttpClient({ timeout: 30_000 });
+    const started = Date.now();
+
+    await expect(client.get('https://example.test/slow', { timeoutMs: 25 }, fetchFn as never)).rejects.toThrow('aborted');
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
   it('does not retry an abort from our own request timeout', async () => {
     const fetchFn = vi.fn().mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     const client = new HttpClient({ timeout: 5_000 });

@@ -129,6 +129,11 @@ describe('SimilarTitlesService', () => {
     const service = new SimilarTitlesService(prismaWith({ movie: { tmdbId: 77 } }), http, settings);
 
     await service.similarMovies(9);
+    // The TV aborts detail requests after 30 s, so every TMDB call gets a shorter budget.
+    expect((http as unknown as { get: ReturnType<typeof vi.fn> }).get).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ timeoutMs: 8000 }),
+    );
     const afterFirst = calls.length;
     const second = await service.similarMovies(9);
 

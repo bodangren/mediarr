@@ -115,13 +115,64 @@ describe('SimilarTitlesService', () => {
     expect(result[0]).toMatchObject({ mediaType: 'SERIES', tmdbId: 200, title: 'Related Show', inLibrary: false });
   });
 
-  it('requires a TMDB key and reports provider failures verbatim', async () => {
+  it('requires a TMDB key', async () => {
     const prisma = prismaWith({ movie: { tmdbId: 77 } });
     const noKey = new SimilarTitlesService(prisma, { get: vi.fn() } as never, { get: async () => ({ apiKeys: {} }) } as never);
     await expect(noKey.similarMovies(9)).rejects.toThrow('TMDB API Key is missing');
+  });
 
-    const { http } = httpReturning({});
-    const failing = new SimilarTitlesService(prisma, http, settings);
-    await expect(failing.similarMovies(9)).rejects.toThrow('Failed to fetch similar titles from TMDB: 404');
+  it('serves a repeated open from cache without another TMDB round trip', async () => {
+    const { http, calls } = httpReturning({
+      '/movie/77/recommendations': { results: [tmdbSimilar.results[0]] },
+      '/movie/77/similar': { results: [] },
+    });
+    const service = new SimilarTitlesService(prismaWith({ movie: { tmdbId: 77 } }), http, settings);
+
+    await service.similarMovies(9);
+    const afterFirst = calls.length;
+    const second = await service.similarMovies(9);
+
+    expect(calls.length).toBe(afterFirst);
+    expect(second).toHaveLength(1);
+  });
+
+  it('hides the row instead of throwing when TMDB is unreachable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const http = {
+      get: vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    } as never;
+    const service = new SimilarTitlesService(prismaWith({ movie: { tmdbId: 77 } }), http, settings);
+
+    await expect(service.similarMovies(9)).resolves.toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('fetch failed'));
+    warn.mockRestore();
+  });
+
+  it('serves the cached row when a later refresh fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { http } = httpReturning({
+      '/movie/77/recommendations': { results: [tmdbSimilar.results[0]] },
+      '/movie/77/similar': { results: [] },
+    });
+    let now = 1_000_000;
+    const service = new SimilarTitlesService(
+      prismaWith({ movie: { tmdbId: 77 } }),
+      http,
+      settings,
+      () => now,
+    );
+    await service.similarMovies(9);
+
+    // A day later the entry is stale; the refresh fails, so the old row survives.
+    now += 24 * 60 * 60 * 1000;
+    (http as unknown as { get: ReturnType<typeof vi.fn> }).get.mockRejectedValueOnce(new Error('socket hang up'));
+    const result = await service.similarMovies(9);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ tmdbId: 101, title: 'First Similar' });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('serving cached results'));
+    warn.mockRestore();
   });
 });

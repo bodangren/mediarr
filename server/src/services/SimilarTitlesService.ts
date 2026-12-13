@@ -54,42 +54,105 @@ function posterUrl(pathValue: string | null | undefined): string | null {
   return pathValue ? `https://image.tmdb.org/t/p/w342${pathValue}` : null;
 }
 
+/**
+ * The payload is static for days, so one upstream TMDB hiccup must not turn every detail-screen open
+ * into a 500 (client triage 2026-12-13: `HTTP 500 GET /api/series/58/similar :: fetch failed`). Keep
+ * the annotated list per media row and let the row hide instead of erroring.
+ */
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 256;
+
+interface CacheEntry {
+  items: SimilarTitle[];
+  at: number;
+}
+
 export class SimilarTitlesService {
+  /** Insertion-ordered so the oldest entry is evicted first. */
+  private readonly cache = new Map<string, CacheEntry>();
+
   constructor(
     private readonly prisma: DatabaseClient,
     private readonly httpClient: HttpClient,
     private readonly settingsService: SettingsService,
+    /** Test seam for the cache clock. */
+    private readonly now: () => number = Date.now,
   ) {}
 
   async similarMovies(movieId: number, limit = 12): Promise<SimilarTitle[]> {
-    const movie = await (this.prisma as any).movie?.findUnique({
-      where: { id: movieId },
-      select: { tmdbId: true },
-    }) as { tmdbId: number | null } | undefined;
-    if (!movie || !movie.tmdbId) {
-      throw new ValidationError('Movie has no TMDB id; similar titles need one');
-    }
-    return this.annotate('MOVIE', await this.fetchRecommendations(`/movie/${movie.tmdbId}`), limit);
+    return this.cached(`MOVIE:${movieId}`, limit, async () => {
+      const movie = await (this.prisma as any).movie?.findUnique({
+        where: { id: movieId },
+        select: { tmdbId: true },
+      }) as { tmdbId: number | null } | undefined;
+      if (!movie || !movie.tmdbId) {
+        throw new ValidationError('Movie has no TMDB id; similar titles need one');
+      }
+      return this.annotate('MOVIE', await this.fetchRecommendations(`/movie/${movie.tmdbId}`), CACHE_MAX_ENTRIES);
+    });
   }
 
   async similarSeries(seriesId: number, limit = 12): Promise<SimilarTitle[]> {
-    const series = await (this.prisma as any).series?.findUnique({
-      where: { id: seriesId },
-      select: { tvdbId: true, tmdbId: true } as any,
-    }) as { tvdbId: number | null; tmdbId?: number | null } | undefined;
-    if (!series) {
-      throw new ValidationError(`Series ${seriesId} not found`);
+    return this.cached(`SERIES:${seriesId}`, limit, async () => {
+      const series = await (this.prisma as any).series?.findUnique({
+        where: { id: seriesId },
+        select: { tvdbId: true, tmdbId: true } as any,
+      }) as { tvdbId: number | null; tmdbId?: number | null } | undefined;
+      if (!series) {
+        throw new ValidationError(`Series ${seriesId} not found`);
+      }
+      // Series rows are added through TVDB, so `tmdbId` is often null: resolve it from the TVDB id
+      // through TMDB's external-source find (read-only; the row is not rewritten by a read path).
+      let tmdbId = (series as { tmdbId?: number | null }).tmdbId ?? null;
+      if (!tmdbId && series.tvdbId) {
+        tmdbId = await this.resolveTmdbIdFromTvdb(series.tvdbId);
+      }
+      if (!tmdbId) {
+        throw new ValidationError('Series has no TMDB id; similar titles need one');
+      }
+      return this.annotate('SERIES', await this.fetchRecommendations(`/tv/${tmdbId}`), CACHE_MAX_ENTRIES);
+    });
+  }
+
+  /**
+   * Cache first, then load. A `ValidationError` is a real answer (no TMDB id / no key) and stays a
+   * 4xx; any other failure is the provider's — serve a stale entry when possible, else hide the row.
+   */
+  private async cached(
+    key: string,
+    limit: number,
+    load: () => Promise<SimilarTitle[]>,
+  ): Promise<SimilarTitle[]> {
+    const entry = this.cache.get(key);
+    if (entry && this.now() - entry.at < CACHE_TTL_MS) {
+      return entry.items.slice(0, Math.max(1, limit));
     }
-    // Series rows are added through TVDB, so `tmdbId` is often null: resolve it from the TVDB id
-    // through TMDB's external-source find (read-only; the row is not rewritten by a read path).
-    let tmdbId = (series as { tmdbId?: number | null }).tmdbId ?? null;
-    if (!tmdbId && series.tvdbId) {
-      tmdbId = await this.resolveTmdbIdFromTvdb(series.tvdbId);
+    try {
+      const items = await load();
+      this.remember(key, items);
+      return items.slice(0, Math.max(1, limit));
+    } catch (error) {
+      if (error instanceof ValidationError) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      if (entry) {
+        console.warn(
+          `similar titles(${key}): refresh failed (${reason}); serving cached results from ${new Date(entry.at).toISOString()}.`,
+        );
+        return entry.items.slice(0, Math.max(1, limit));
+      }
+      console.warn(`similar titles(${key}): ${reason}; hiding the row for this request.`);
+      return [];
     }
-    if (!tmdbId) {
-      throw new ValidationError('Series has no TMDB id; similar titles need one');
+  }
+
+  private remember(key: string, items: SimilarTitle[]): void {
+    this.cache.delete(key);
+    this.cache.set(key, { items, at: this.now() });
+    while (this.cache.size > CACHE_MAX_ENTRIES) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
     }
-    return this.annotate('SERIES', await this.fetchRecommendations(`/tv/${tmdbId}`), limit);
   }
 
   private async resolveTmdbIdFromTvdb(tvdbId: number): Promise<number | null> {

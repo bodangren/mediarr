@@ -538,3 +538,20 @@ The owner asked (2026-12-05) to "remove all youtube videos older than one week",
 ## A fixed download timeout plus deleted partials plus a week-long retry ladder parks long media forever
 
 Long RCP podcast episodes never arrived although short subscription videos downloaded fine: yt-dlp was given a flat 600 s timeout, the failure path deleted `.part` files, and the retry ladder walked 30 min → 6 h → 24 h → **7 days**, so every attempt restarted from zero and the row was then unavailable for days. Rules that made this recoverable: pass `--continue`, keep partials when the failure is *our* timeout (skip cleanup only in that case), classify timeouts and network errors as transient (retry in ~30 min regardless of attempt count), cap the genuine-failure ladder at 24 h, and store a message that names the cause instead of the bare command line. Progress you cannot see (a `.part` size) is the only honest measure of whether a retry is advancing.
+
+## A 43-second "event-loop stall" was the laptop suspending, not the engine
+
+The 2026-12-13 07:58:23 line `[event-loop] stalled 43087 ms (job 'subtitle-sync')` looked like the worst
+engine stall of the week and triggered a hunt through sidecar discovery (8,428 synchronous `existsSync`
+stats measured at 93–137 ms — three orders of magnitude too small) and the sync ledger (1.3 MB, three
+saves per cycle). The kernel log settled it: at 07:57:40 `systemd-resolved` reset its DNS lists, at
+07:58:23 `OOM killer disabled` / `ACPI: PM: Saving platform NVS memory` / `usb … reset high-speed USB
+device` — the host **suspended for 43 s** and the monitor's clock gap was the sleep, not JavaScript. The
+same gap explains the node-cron "missed execution at 07:58". Rule: before treating a huge stall as an
+engine defect, check `journalctl -k` around the gap for suspend/resume, and attribute cron misses in the
+same window to it.
+
+Also from that triage: running `npx vitest` + `tsc` on the engine host while the owner is watching costs
+real playback time (2 s stalls, a 5 s `POST /api/playback/session` client timeout at 14:33). Run heavy
+suites when `GET /api/playback/session` reports `playing:false`, or accept the client will log timeouts
+that are not product defects.

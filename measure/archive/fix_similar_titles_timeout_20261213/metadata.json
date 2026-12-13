@@ -1,0 +1,10 @@
+{
+  "track": "fix_similar_titles_timeout_20261213",
+  "title": "Detail-screen TMDB calls must finish inside the TV's 30 s budget",
+  "phases": 1,
+  "actual_tasks": 5,
+  "completed_tasks": 5,
+  "checkpoints": ["4ac88f9c"],
+  "commits": ["4ac88f9c"],
+  "archived_at": "2026-12-13"
+}

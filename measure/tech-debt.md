@@ -144,3 +144,14 @@ Still open as the real fix: the host resolver is a single upstream (`192.168.10.
 systemd-resolved). Adding a second upstream (e.g. `1.1.1.1`) or caching DNS locally would remove the
 flake instead of retrying it; that is a host network change and needs the owner's call. The retry also
 masks the flake in the `Could not resolve host` form for interactive git only if the push is retried.
+
+
+## Similar-titles requests must fit inside the client's own timeout (2026-12-13)
+
+The TV aborts a detail-screen request after 30 s, but the engine's `HttpClient` had one global 30 s
+timeout and series detail can issue three TMDB calls (TVDB→TMDB `/find`, `/recommendations`,
+`/similar`) — so a slow provider could outlive the client and leave the screen hanging. **Fixed
+2026-12-13 (`4ac88f9c`)** in track `fix_similar_titles_timeout_20261213`: `HttpClient.get` accepts a
+per-request `timeoutMs` and `SimilarTitlesService` caps TMDB calls at 8 s (`TMDB_CALL_TIMEOUT_MS`), so
+the worst case (8 s + 250 ms retry + 8 s) is 16.25 s and the cache/degrade path hides the row. Live:
+cold `/api/series/26/similar` answered 200 in 8.01 s with the degrade warning instead of hanging.

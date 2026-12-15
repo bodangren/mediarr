@@ -555,3 +555,15 @@ Also from that triage: running `npx vitest` + `tsc` on the engine host while the
 real playback time (2 s stalls, a 5 s `POST /api/playback/session` client timeout at 14:33). Run heavy
 suites when `GET /api/playback/session` reports `playing:false`, or accept the client will log timeouts
 that are not product defects.
+
+## Home has no Material Scaffold, so a SnackBar will assert there
+
+The TV reported severity `uncaught` for a 5 s Dio connection timeout that escaped
+`_HomeScreenState._openSeriesById` (`home_screen.dart:449`) — the Home "Next up" tap awaited
+`getSeriesById` with no error handling, and `_openContinueWatchingDetail`/`_openLibraryItem` had the
+same gap. The fix is a `try/catch` that returns and lets the next tap retry. The first version tried
+to show a SnackBar; the red-first widget test failed not on the timeout but on
+`ScaffoldMessenger.showSnackBar was called, but there are currently no descendant Scaffolds` —
+`HomeScreen` builds on `NetflixScaffold`, a focus wrapper, not a Material `Scaffold`. Check which
+scaffold a screen actually uses before choosing a message surface; an unhandled timeout is a P1
+regardless of whether anything is shown. Shipped as APK 1.4.8 / 166 and verified installed.

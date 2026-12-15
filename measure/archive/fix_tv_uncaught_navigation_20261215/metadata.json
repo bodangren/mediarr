@@ -1,0 +1,10 @@
+{
+  "track": "fix_tv_uncaught_navigation_20261215",
+  "title": "Home navigation must not throw uncaught exceptions on a network timeout",
+  "phases": 1,
+  "actual_tasks": 5,
+  "completed_tasks": 5,
+  "checkpoints": ["7b8eaa1d"],
+  "commits": ["7b8eaa1d"],
+  "archived_at": "2026-12-15"
+}

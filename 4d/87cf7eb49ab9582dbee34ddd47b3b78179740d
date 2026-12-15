@@ -1,0 +1,12 @@
+Fix subs-fill-missing.is_sfx dialogue misclassification.
+
+Before: SFX = ^[letters/digits/punctuation]+$ -> 'I love you', 'Yeah!', 'Where are we going?'
+all matched, so the repair tool skipped essentially all English-only dialogue.
+After: strip bracketed sound descriptions and decorative punctuation/music notes; the cue is
+SFX only if no letters/digits remain.
+
+Files: automation/scripts/subs-fill-missing.py, automation/scripts/test_subs_fill_missing.py
+Test: python3 -m unittest automation/scripts/test_subs_fill_missing.py (6 tests; red before fix,
+green after). Live repair on /data/TV/American Dad! (2005)/Season 5/...S05E01...zho.srt:
+12/12 English-only cues translated, 0 remaining, 402/402 cues with CJK, ffprobe video 1312.405s,
+last cue 1274.777s, backup .orig.bak kept.

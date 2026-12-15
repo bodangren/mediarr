@@ -423,22 +423,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   ) async {
     final client = ref.read(apiClientProvider.notifier);
     final navigator = Navigator.of(context, rootNavigator: true);
-    if (item.mediaTypeQueryValue == 'movie') {
-      final movie = await client.getMovie(item.mediaId);
-      if (movie != null && mounted) {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)),
-        );
+    try {
+      if (item.mediaTypeQueryValue == 'movie') {
+        final movie = await client.getMovie(item.mediaId);
+        if (movie != null && mounted) {
+          navigator.push(
+            MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)),
+          );
+        }
+        return;
       }
-      return;
-    }
-    if (item.seriesId != null) {
-      final series = await client.getSeriesById(item.seriesId!);
-      if (series != null && mounted) {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
-        );
+      if (item.seriesId != null) {
+        final series = await client.getSeriesById(item.seriesId!);
+        if (series != null && mounted) {
+          navigator.push(
+            MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
+          );
+        }
       }
+    } catch (_) {
+      // Home has no Material Scaffold (NetflixScaffold is a focus wrapper), so there is no
+      // SnackBar surface here; the tap simply does nothing and the next tap retries. What
+      // matters is that the connection timeout no longer escapes as an uncaught exception
+      // (2026-12-15 18:50: `uncaught` DioException from `_openSeriesById`).
     }
   }
 
@@ -446,11 +453,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _openSeriesById(BuildContext context, WidgetRef ref, int seriesId) async {
     final client = ref.read(apiClientProvider.notifier);
     final navigator = Navigator.of(context, rootNavigator: true);
-    final series = await client.getSeriesById(seriesId);
-    if (series != null && mounted) {
-      navigator.push(
-        MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
-      );
+    try {
+      final series = await client.getSeriesById(seriesId);
+      if (series != null && mounted) {
+        navigator.push(
+          MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
+        );
+      }
+    } catch (_) {
+      // Home has no Material Scaffold, so there is no SnackBar surface; the next tap retries.
     }
   }
 
@@ -462,18 +473,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final client = ref.read(apiClientProvider.notifier);
     final navigator = Navigator.of(context, rootNavigator: true);
     if (lib.type == 'movie') {
-      final movie = await client.getMovie(lib.id);
-      if (movie != null && mounted) {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)),
-        );
+      try {
+        final movie = await client.getMovie(lib.id);
+        if (movie != null && mounted) {
+          navigator.push(
+            MaterialPageRoute(builder: (_) => MovieDetailScreen(movie: movie)),
+          );
+        }
+      } catch (_) {
+        // See _openSeriesById: swallow the transient timeout, the next tap retries.
       }
     } else if (lib.type == 'series') {
-      final series = await client.getSeriesById(lib.id);
-      if (series != null && mounted) {
-        navigator.push(
-          MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
-        );
+      try {
+        final series = await client.getSeriesById(lib.id);
+        if (series != null && mounted) {
+          navigator.push(
+            MaterialPageRoute(builder: (_) => SeriesDetailScreen(series: series)),
+          );
+        }
+      } catch (_) {
+        // See _openSeriesById: swallow the transient timeout, the next tap retries.
       }
     } else if (lib.type == 'episode') {
       final type = lib.type.toLowerCase();

@@ -24,15 +24,24 @@ TRANSLATOR_PATH = os.path.join(HERE, 'subs-translate-bilingual.py')
 
 CJK = re.compile(r'[\u3400-\u4dbf\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]')
 TIMING = re.compile(r'^\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}$')
-SFX = re.compile(r'^[\s♪♫\[\]\(\)\{\}\.\,\-\!\?\:\;\"\'a-z0-9\u2026]+$', re.IGNORECASE)
+# A bracketed sound description such as "[door slams]" or "(sighs)".
+BRACKETED = re.compile(r'\[[^\]]*\]|\([^\)]*\)|\{[^\}]*\}')
+# Music notes and decorative punctuation that carry no spoken dialogue.
+NOISE = re.compile(r'[\s♪♫♩♬\u2026\.\,\-\!\?\:\;\"\'\u2018\u2019\u201c\u201d\*\~\_\#\u2013\u2014\u2022]+')
 
 
 def is_sfx(lines: list[str]) -> bool:
-    """True for cues that are only notes / bracketed sound descriptions, which stay English by design."""
+    """True for cues that are only notes / bracketed sound descriptions, which stay English by design.
+
+    Dialogue must not be misclassified: plain English like "I love you" is words, not a sound
+    effect. A cue is SFX only when, after dropping bracketed descriptions and decorative
+    punctuation/music notes, no letters or digits remain.
+    """
     text = ' '.join(lines).strip()
     if not text:
         return True
-    return bool(SFX.match(text))
+    remainder = NOISE.sub('', BRACKETED.sub(' ', text))
+    return remainder == ''
 
 
 def load_translator():

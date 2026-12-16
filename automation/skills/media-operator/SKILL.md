@@ -120,11 +120,21 @@ writes (thumbnails, sidecars, DB WAL shadow); below that margin choose a smaller
 skipping acquisition. When only oversized releases exist for the day's title, queue nothing for it and
 record the exact size/free-space numbers as the blocker.
 
-**Engine WebTorrent panel** (`SPA /settings/clients`): intended long-term owner, but **not a usable
-path on 2026-11-27** — the engine `Torrent` table has 0 rows (never used for a pick) and the bridge
-cannot load the SPA: `navigate http://127.0.0.1:5174/...` times out at 30 s although the engine
-answers `HTTP 200` on the same URL (reproduced twice). Do not spend a pick run driving that panel
-until it is repaired; add through `transmission-remote`.
+**Engine WebTorrent panel** (`SPA /settings/clients`): **usable path verified 2026-12-15** — the engine
+`Torrent` table now downloads/seeds real releases (rows 22–24 at 100 %, row 25 at 0.04 % and climbing).
+The bridge's Chrome **cannot load `localhost`/`127.0.0.1:5174`** (navigate page-load timeout at 30 s
+although curl answers HTTP 200 in 70 ms); load the SPA at the host's LAN IP instead:
+`http://$(hostname -I | awk '{print $1}'):5174/settings/clients` (observed working `192.168.10.65`).
+Fill `input[aria-label="Magnet link"]`, click **Add torrent**, require the panel's `Added: <name>`
+line, then verify read-only that the `Torrent` row shows `downloading`, `progress`/`downloaded` are
+growing, and the file grows under `/data/downloads/incomplete/<torrent name>/`.
+
+**When the Transmission RPC is wedged** (observed 2026-12-15 03:00–03:20: `transmission-remote -l`,
+`-si` and `curl http://127.0.0.1:9091/transmission/rpc` answered nothing for 180 s+; daemon pid
+1265685 active with 170 torrents and RPC sockets stuck CLOSE-WAIT): do **not** restart or stop the
+daemon (playbook forbids it — it is the live queue). Add through the engine WebTorrent panel above,
+and record the stale Transmission queue (its unverified picks) as a blocker in the receipt. A title
+that exists only in the wedged Transmission queue must not be re-added to the engine (dedupe rule).
 
 ## 5. Organize completed downloads
 
@@ -133,6 +143,16 @@ For every torrent at 100 % in Idle/Seeding state, its files are under
 
 - also check `transmission-remote -t <id> -f`: a file at 100 % inside a **still-partial** season pack
   is complete (renamed off `.part`) and importable now — a torrent-level-only rule misses it;
+- **Engine WebTorrent packs**: a `Torrent` row in `downloading` can still have whole episodes complete
+  in `/data/downloads/incomplete/<torrent name>/`. Audit per file, not by torrent progress: a
+  finished file has a plausible full episode size (compare siblings), allocation ≈ apparent size
+  (`du -B1` vs `stat -c%s`; WebTorrent preallocates a sparse file to full length early — E13 showed
+  1.18 GB apparent / 20 MB allocated), a stable mtime, and `ffprobe` parses a duration. A growing
+  file can also parse (E10 parsed 2536 s at 338 MB), so require size + mtime stability, not just
+  `ffprobe`. Hardlink completed episodes into the library immediately even while the pack torrent
+  is still downloading: on 2026-12-16 S03E01 was complete at 05:50 but the 06:00 pass read only
+  torrent-level progress (11.27 %) and reported nothing to import; the 12:00 pass found E01–E09
+  complete and filed all 9 while Torrent 27 was at 70 %;
 - verify each video with `ffprobe -v error -show_entries format=duration -of csv=p=0 <file>`;
 - TV destination: `/data/TV/<Show (Year)>/Season NN/<Show> - SXXEYY - <Title>.<ext>` (reuse the
   show's existing folder if present);

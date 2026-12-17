@@ -460,6 +460,9 @@ class _SeasonChip extends StatelessWidget {
       ),
       selected: isSelected,
       onSelected: (_) => onTap(),
+      // The label carries the single violet selection tick; Flutter's built-in
+      // checkmark drew a second (white) tick beside it (UI review 2026-12-17).
+      showCheckmark: false,
       selectedColor: MediarrColors.surfaceElevated,
       // Compact chips: 17 seasons over three rows left little room for the
       // episodes (UI review 2026-12-17).

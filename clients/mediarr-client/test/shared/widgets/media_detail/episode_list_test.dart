@@ -465,4 +465,20 @@ void main() {
     });
 
   });
+
+  testWidgets('the selected season chip draws exactly one check', (tester) async {
+    // The label adds a violet check for the season being viewed; Flutter's
+    // ChoiceChip used to paint a second white checkmark beside it.
+    await tester.pumpWidget(buildTestApp(
+      child: EpisodeList(data: twoSeasons()),
+    ));
+    await tester.pump();
+
+    final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)).toList();
+    expect(chips, isNotEmpty);
+    final selected = chips.where((chip) => chip.selected).toList();
+    expect(selected, hasLength(1));
+    expect(selected.single.showCheckmark, isFalse,
+        reason: 'ChoiceChip must not draw a second check beside the label tick');
+  });
 }

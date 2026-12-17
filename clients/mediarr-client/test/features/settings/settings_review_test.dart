@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mediarr_client/core/widgets/netflix_scaffold.dart';
+import 'package:mediarr_client/features/settings/settings_screen.dart';
+import 'package:mediarr_client/shared/services/api_client.dart';
+
+import '../../support/fakes/fake_api_client.dart';
+
+/// UI review 2026-12-17: Settings had three loose controls, two competing
+/// `autofocus: true` rows, and no server reachability. It is now sectioned,
+/// has exactly one autofocus (Autoplay), and reports connection status.
+void main() {
+  testWidgets('one autofocus, sections and a server status line', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => FakeMediarrApiClient())],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final autofocus = tester
+        .widgetList<FocusableAction>(find.byType(FocusableAction))
+        .where((action) => action.autofocus)
+        .toList();
+    expect(autofocus, hasLength(1));
+    // The single autofocus belongs to the Playback section's Autoplay row.
+    expect(find.text('Autoplay next episode'), findsOneWidget);
+
+    expect(find.text('PLAYBACK'), findsOneWidget);
+    expect(find.text('CONNECTION & DEVICE'), findsOneWidget);
+    expect(find.text('ABOUT'), findsOneWidget);
+    expect(find.text('Status'), findsOneWidget);
+    expect(find.text('Not connected'), findsWidgets);
+    expect(find.text('Open Android home app'), findsOneWidget);
+    expect(find.text('Change server'), findsOneWidget);
+  });
+}

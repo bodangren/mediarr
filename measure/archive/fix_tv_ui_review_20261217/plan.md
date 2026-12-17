@@ -46,20 +46,30 @@ Spec: [spec.md](./spec.md). Screenshots: `device-20261107/screenshots/`.
       Client change in `playback_screen.dart` (plus the FR-widget CC-icon expectation); the server
       `review=1` adult filter was deployed at 22:39:30 and verified live.
 
-## Phase 10 — Verify and ship
+## Phase 10 — Verify and ship [checkpoint: c7fe21dc]
 
 - [x] Task: `flutter analyze --no-pub`, full `flutter test --no-pub`, targeted tests for changed behaviour — f6bfed95
       643 client tests (4 new: playback HUD + search recents), analyze clean, server tsc clean,
       adult route tests 13/13. After the doubled-check fix (`dbdbd800`): analyze clean, full suite
       **644 passed**. After the extra coverage tests (`f15120b0`: Music resume threshold 3,
-      Settings single autofocus 1): analyze clean, full suite **648 passed**.
-- [~] Task: Build APK 1.4.9 / 167, publish, install on the TV, re-assert HOME, re-capture screenshots
-      Built **1.4.9 / 167** (59.9 MB) and published (manifest sha256 `55a14db4…`, 2026-12-17T14:43:28Z);
-      engine restarted 22:39:30 after `playing:false` and the new `review=1` filter verified live
-      (`/api/adult/items?review=1` → total 1, the one needsReview item). **INSTALL PENDING:** at
-      22:45 the TV was offline (`ping` 100 % loss, ARP FAILED, `adb` No route to host), so the APK is
-      not on the device yet. When the TV is back:
-      `adb -s 192.168.10.60:5555 install -r /data/mediarr-config/client-updates/mediarr-client-167.apk`,
-      `bash automation/scripts/tv-launcher-recover.sh`, confirm `versionName=1.4.9`, re-capture the
-      screens (Home, Series detail, Playback HUD, Search) and archive this track.
-- [ ] Task: Archive this track and update the registry
+      Settings single autofocus 1): analyze clean, full suite **648 passed**. After the hero-band
+      fit fix (`c7fe21dc` + `home_hero_fit_test.dart`): analyze clean, full suite **649 passed**.
+- [x] Task: Build, publish, install and verify on the TV; re-capture screens — c7fe21dc
+      **1.4.9 / 167** (sha `3703958c…`) installed 06:34 (versionName=1.4.9, HOME re-asserted) after
+      the TV came back online at 06:30. On-device verification of 1.4.9:
+      - Series detail (American Dad!, How I Met Your Mother): clock badge no longer overlaps the
+        season chips; selected chip shows one violet check; watched progress (`10 of 405 watched` /
+        `88 of 221 watched`) sits directly under Play; watched episode rows show `check_circle` and
+        an in-progress row shows its bar; `Back` is visible.
+      - Search: no `· 0` chips before a query; keyboard rows left-aligned; Clear separated from
+        Backspace; focus ring on the `A` key; prompt intact.
+      - Home: Continue Watching now leads above the fold and the hero meta/progress bar render,
+        but the Resume/Details/Search row was clipped at the hero's bottom edge (band 0.32 was
+        shorter than its content).
+      - Fix `c7fe21dc`: band 0.34 + tightened gaps/title/overview + 720 px fit test.
+      - **1.4.10 / 168** (sha `a60b174e…`) built, published 06:48, installed 06:50 after an idle
+        `playing:false` window, versionName=1.4.10, HOME re-asserted. Home verified on device:
+        the whole action row is inside the band and Continue Watching is above the fold.
+      - Screenshots: `device-20261107/screenshots/after-1.4.9/` (Home 1.4.10 `00_home.png`, Series
+        detail `01_series_detail.png` / `01b_series_detail_himym.png`, Search `08_search.png`).
+- [x] Task: Archive this track and update the registry — c7fe21dc

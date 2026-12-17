@@ -1,0 +1,12 @@
+{
+  "track": "fix_tv_ui_review_20261217",
+  "title": "TV Client UI review — improvements",
+  "phases": 10,
+  "actual_tasks": 15,
+  "completed_tasks": 15,
+  "checkpoints": ["f6bfed95", "dbdbd800", "f15120b0", "c7fe21dc"],
+  "commits": ["f6bfed95", "dbdbd800", "f15120b0", "c7fe21dc", "32d478f3", "aafef11c", "a0c8e52d"],
+  "screenshots": "device-20261107/screenshots/after-1.4.9/",
+  "client_builds": ["1.4.9 / 167 (sha 3703958c…)", "1.4.10 / 168 (sha a60b174e…)"],
+  "archived_at": "2026-12-18"
+}

@@ -804,9 +804,13 @@ class _HeroBanner extends StatelessWidget {
     final viewportHeight = MediaQuery.sizeOf(context).height;
     // 2026-12-17 UI review: one notch shorter so the leading rows fit above the
     // fold at 1080p (the band is a header, not the page).
-    final band = hasOverview ? 0.32 : 0.30;
-    final contentMin = hasOverview ? 230.0 : 210.0;
-    final height = (viewportHeight * band).clamp(contentMin, 280.0);
+    // 0.34 keeps the Resume/Details/Search row fully inside the band while
+    // still leaving Continue Watching above the fold (device check 1.4.9:
+    // 0.32 clipped the bottom of the action row). The inner gaps are tightened
+    // to fit the same content in the smaller band.
+    final band = hasOverview ? 0.34 : 0.30;
+    final contentMin = hasOverview ? 236.0 : 210.0;
+    final height = (viewportHeight * band).clamp(contentMin, 288.0);
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -887,7 +891,7 @@ class _HeroBanner extends StatelessWidget {
           Positioned(
             left: 48,
             right: 48,
-            top: 20,
+            top: 14,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -901,12 +905,12 @@ class _HeroBanner extends StatelessWidget {
                     letterSpacing: 3,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   _title,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 40,
+                    fontSize: 36,
                     height: 1.05,
                     fontWeight: FontWeight.w800,
                     shadows: [Shadow(blurRadius: 12, color: Colors.black)],
@@ -915,7 +919,7 @@ class _HeroBanner extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (_metaLine != null || _chips.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       if (_metaLine != null)
@@ -960,7 +964,7 @@ class _HeroBanner extends StatelessWidget {
                 // showing how far in the viewer is (UI review 2026-12-17).
                 if (item case final _HeroFromContinueWatching cw
                     when cw.item.progress > 0) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   SizedBox(
                     width: 260,
                     height: 5,
@@ -977,7 +981,7 @@ class _HeroBanner extends StatelessWidget {
                   ),
                 ],
                 if (_overview != null && _overview!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     _overview!,
                     // Two lines: at 260 px the third line pushed the action
@@ -986,12 +990,12 @@ class _HeroBanner extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white70,
-                      fontSize: 18,
-                      height: 1.3,
+                      fontSize: 17,
+                      height: 1.25,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 // Wrap: Play/Details/Search overflowed the hero band by
                 // ~15 px at the narrower shell widths (router test surface,
                 // 2026-11-10); wrapping keeps every action reachable and the

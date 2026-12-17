@@ -975,12 +975,14 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
     int page = 1,
     int pageSize = 24,
     List<String> tags = const [],
+    bool reviewOnly = false,
   }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/adult/items',
       queryParameters: {
         if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
         if (tags.isNotEmpty) 'tags': tags.join(','),
+        if (reviewOnly) 'review': '1',
         'page': page,
         'pageSize': pageSize,
       },

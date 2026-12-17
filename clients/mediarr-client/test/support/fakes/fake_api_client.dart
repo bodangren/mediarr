@@ -500,6 +500,7 @@ class FakeMediarrApiClient extends MediarrApiClient {
     int page = 1,
     int pageSize = 24,
     List<String> tags = const [],
+    bool reviewOnly = false,
   }) async {
     getAdultItemsCalls.add((query: query, page: page, pageSize: pageSize, tags: tags));
     if (getAdultItemsError != null) throw getAdultItemsError!;

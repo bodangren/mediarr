@@ -289,13 +289,26 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _resume = snapshot?.current == null ? null : snapshot;
+      _resume = _resumable(snapshot);
       _resumeChecked = true;
     });
     if (_resume != null && !_bannerFocusRequested) {
       _bannerFocusRequested = true;
       _focusContentAfterBuild();
     }
+  }
+
+  /// A resume suggestion is only honest with real progress: under 15 s is a
+  /// fresh start, and once 90 % is played the track is done, not resumable
+  /// (UI review 2026-12-17: the default-focused CTA said "at 0:00").
+  MusicResumeSnapshot? _resumable(MusicResumeSnapshot? snapshot) {
+    final track = snapshot?.current;
+    if (snapshot == null || track == null) return null;
+    final position = snapshot.position.inSeconds;
+    final duration = track.durationSeconds ?? 0;
+    if (position < 15) return null;
+    if (duration > 0 && position >= (duration * 0.9).round()) return null;
+    return snapshot;
   }
 
   Future<void> _resumePlayback() async {
@@ -312,8 +325,15 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
     final minutes = snapshot.position.inMinutes;
     final seconds = snapshot.position.inSeconds % 60;
     final at = '$minutes:${seconds.toString().padLeft(2, '0')}';
+    final int total = track.durationSeconds ?? 0;
+    final totalLabel = total > 0
+        ? '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}'
+        : null;
+    final fraction = total > 0
+        ? (snapshot.position.inSeconds / total).clamp(0.0, 1.0)
+        : 0.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: FocusableAction(
         onSelect: _resumePlayback,
         variant: FocusableActionVariant.button,
@@ -329,18 +349,36 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0x665B8DEF)),
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.play_circle_outline, color: Color(0xFF93C5FD), size: 26),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Continue listening · ${track.title} — at $at',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
-                ),
+              Row(
+                children: [
+                  const Icon(Icons.play_circle_outline, color: Color(0xFF93C5FD), size: 26),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Continue listening · ${track.title} — $at${totalLabel == null ? '' : ' / $totalLabel'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
+              if (total > 0) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: fraction,
+                    minHeight: 5,
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                    valueColor: const AlwaysStoppedAnimation(Color(0xFF93C5FD)),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -358,7 +396,7 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
               child: Row(
                 children: [
                   const Text('Music',
@@ -376,7 +414,7 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
             // and every other TV screen is one. Chips keep the grammar consistent with the
             // Adult screen and free the whole width for the grid.
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
               child: _SectionChips(section: _section, onSelect: _showSection),
             ),
             Expanded(child: _buildContent(playback)),
@@ -413,10 +451,10 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
       return const Center(child: Text('No artists yet', style: TextStyle(color: Color(0xFF9CA3AF))));
     }
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 300,
-        mainAxisExtent: 116,
+        maxCrossAxisExtent: 330,
+        mainAxisExtent: 96,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
       ),
@@ -430,17 +468,31 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
           focusNode: index == 0 ? _contentFirstNode : null,
           onSelect: () => _openArtist(artist),
           child: _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
               children: [
-                Text(artist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text('${artist.albumCount} ${artist.albumCount == 1 ? 'album' : 'albums'} · ${artist.trackCount} ${artist.trackCount == 1 ? 'song' : 'songs'}',
-                    style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14)),
+                // The API carries no artist portrait, so initials artwork gives
+                // the grid a visual anchor and lets the eye scan names
+                // (UI review 2026-12-17: tiles were empty text rectangles).
+                _ArtistAvatar(name: artist.name),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(artist.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 18, height: 1.15, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text('${artist.albumCount} ${artist.albumCount == 1 ? 'album' : 'albums'} · ${artist.trackCount} ${artist.trackCount == 1 ? 'song' : 'songs'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13)),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -1147,6 +1199,47 @@ class _Card extends StatelessWidget {
         border: Border.all(color: active ? const Color(0xFF8B5CF6) : const Color(0xFF262635)),
       ),
       child: child,
+    );
+  }
+}
+
+
+/// Initials thumbnail for an artist (no portrait art exists in the API).
+class _ArtistAvatar extends StatelessWidget {
+  const _ArtistAvatar({required this.name});
+
+  final String name;
+
+  static const _palette = [
+    Color(0xFF7C3AED),
+    Color(0xFF2563EB),
+    Color(0xFF0D9488),
+    Color(0xFFDB2777),
+    Color(0xFFD97706),
+    Color(0xFF4F46E5),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty ? '?' : trimmed[0].toUpperCase();
+    final base = _palette[trimmed.isEmpty ? 0 : trimmed.codeUnitAt(0) % _palette.length];
+    return Container(
+      width: 52,
+      height: 52,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [base, base.withValues(alpha: 0.55)],
+        ),
+      ),
+      child: Text(
+        initial,
+        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
+      ),
     );
   }
 }

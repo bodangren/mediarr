@@ -87,7 +87,8 @@ class PosterCard extends StatelessWidget {
                   CachedNetworkImage(
                     imageUrl: ApiConfig.image(posterUrl!),
                     fit: BoxFit.cover,
-                    placeholder: (_, __) => PosterPlaceholder(title: title),
+                    placeholder: (_, __) =>
+                        PosterPlaceholder(title: title, loading: true),
                     errorWidget: (_, __, ___) =>
                         PosterPlaceholder(title: title),
                   )
@@ -200,8 +201,13 @@ class PosterCard extends StatelessWidget {
 /// initial, so a posterless library still reads as a designed grid
 /// (10-foot UX review 2026-11-07).
 class PosterPlaceholder extends StatelessWidget {
-  const PosterPlaceholder({super.key, required this.title});
+  const PosterPlaceholder({super.key, required this.title, this.loading = false});
   final String title;
+
+  /// While the poster image is still downloading: a quiet skeleton instead of
+  /// the big title-initial tile, which read as "artwork missing" during the
+  /// first seconds of a grid (UI review 2026-12-17).
+  final bool loading;
 
   static const _palette = <(Color, Color)>[
     (Color(0xFF2A3A55), Color(0xFF141A24)),
@@ -233,6 +239,20 @@ class PosterPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF1C2230), Color(0xFF12161E)],
+          ),
+        ),
+        child: Center(
+          child: Icon(Icons.movie_outlined, color: Colors.white12, size: 34),
+        ),
+      );
+    }
     final colours = _palette[_paletteIndex];
     return DecoratedBox(
       decoration: BoxDecoration(

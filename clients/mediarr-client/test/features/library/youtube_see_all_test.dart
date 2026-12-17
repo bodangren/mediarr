@@ -32,8 +32,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Channel A · 40 videos'), findsOneWidget);
-    expect(find.textContaining('299 available · 316 pending · 40 retrying · 1 quarantined'), findsOneWidget);
+    // Owner-facing header: operator telemetry (available/quarantined/cadence)
+    // left the header (UI review 2026-12-17) and lives in View -> Download queue.
+    expect(find.textContaining('quarantined'), findsNothing);
     expect(find.text('See all'), findsOneWidget);
+
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download queue'), findsOneWidget);
+    expect(find.textContaining('299 available · 316 pending · 40 retrying · 1 quarantined'), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();

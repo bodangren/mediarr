@@ -46,11 +46,26 @@ class SettingsScreen extends ConsumerWidget {
     final server = clientState.baseUrl ?? 'Not connected';
     final autoplay = ref.watch(autoplayNextEpisodeProvider).dataOrNull;
 
+    final statusLabel = switch (clientState.status) {
+      ConnectionStatus.connected => 'Connected',
+      ConnectionStatus.error => 'Unreachable',
+      ConnectionStatus.connecting => 'Connecting…',
+      ConnectionStatus.disconnected => 'Not connected',
+    };
+    final statusColor = switch (clientState.status) {
+      ConnectionStatus.connected => MediarrColors.statusSuccess,
+      ConnectionStatus.error => MediarrColors.statusError,
+      _ => MediarrColors.textSecondary,
+    };
+
+    // Sections + one max-width column: three loose controls floating in ~85 %
+    // blank space, with two competing autofocus rows, read as an unfinished
+    // screen (UI review 2026-12-17).
     return NetflixScaffold(
       child: Container(
         color: MediarrColors.surfaceBase,
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
           children: [
             const Text(
               'Settings',
@@ -60,139 +75,153 @@ class SettingsScreen extends ConsumerWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 24),
-            _SettingsRow(
-              label: 'Server',
-              value: server,
-            ),
-            const SizedBox(height: 12),
-            _SettingsRow(
-              label: 'Client build',
-              value: kMediarrClientVersion,
-            ),
-            const SizedBox(height: 24),
-            // FR-3: autoplay is on by default and persisted, so a viewer can
-            // turn it off and have that choice survive a restart.
-            FocusableAction(
-              autofocus: true,
-              variant: FocusableActionVariant.button,
-              borderRadius: 8,
-              onSelect: () async {
-                final next = !(autoplay ?? true);
-                await setAutoplayNextEpisode(next);
-                ref.invalidate(autoplayNextEpisodeProvider);
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                decoration: BoxDecoration(
-                  color: MediarrColors.surfaceCard,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: MediarrColors.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.playlist_play,
-                        color: MediarrColors.textPrimary, size: 24),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Autoplay next episode',
-                      style: TextStyle(
-                        color: MediarrColors.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      // Fail closed while the preference is still loading, so
-                      // the row never claims "On" for an unknown value.
-                      switch (autoplay) {
-                        null => '...',
-                        true => 'On',
-                        false => 'Off',
-                      },
-                      style: const TextStyle(
-                        color: MediarrColors.accentPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            // Dedicated-box escape hatch: opens the Android Home-app picker so
-            // the TV can return to its stock launcher without ADB.
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FocusableAction(
-                variant: FocusableActionVariant.button,
-                borderRadius: 8,
-                onSelect: () => _openSystemHomeSettings(context, ref),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: MediarrColors.surfaceCard,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: MediarrColors.borderSubtle),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.tv,
-                          color: MediarrColors.textSecondary, size: 24),
-                      SizedBox(width: 10),
-                      Text(
-                        'Android home app',
-                        style: TextStyle(
-                          color: MediarrColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,
-              child: FocusableAction(
-                autofocus: true,
-                variant: FocusableActionVariant.button,
-                borderRadius: 8,
-                onSelect: () => context.go('${AppRoutes.discovery}?switch=1'),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: MediarrColors.surfaceCard,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: MediarrColors.borderSubtle),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.dns_outlined,
-                          color: MediarrColors.textPrimary, size: 24),
-                      SizedBox(width: 10),
-                      Text(
-                        'Change server',
-                        style: TextStyle(
-                          color: MediarrColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _SettingsSectionHeader('Playback'),
+                    // FR-3: autoplay is on by default and persisted, so a
+                    // viewer can turn it off and have that choice survive a
+                    // restart. This is the screen's single autofocus.
+                    FocusableAction(
+                      autofocus: true,
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () async {
+                        final next = !(autoplay ?? true);
+                        await setAutoplayNextEpisode(next);
+                        ref.invalidate(autoplayNextEpisodeProvider);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.playlist_play,
+                                color: MediarrColors.textPrimary, size: 24),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Autoplay next episode',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              // Fail closed while the preference is still
+                              // loading, so the row never claims "On" for an
+                              // unknown value.
+                              switch (autoplay) {
+                                null => '...',
+                                true => 'On',
+                                false => 'Off',
+                              },
+                              style: const TextStyle(
+                                color: MediarrColors.accentPrimary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _SettingsSectionHeader('Connection & device'),
+                    _SettingsRow(label: 'Server', value: server),
+                    const SizedBox(height: 8),
+                    _SettingsRow(
+                      label: 'Status',
+                      value: statusLabel,
+                      valueColor: statusColor,
+                    ),
+                    const SizedBox(height: 12),
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () =>
+                          context.go('${AppRoutes.discovery}?switch=1'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.dns_outlined,
+                                color: MediarrColors.textPrimary, size: 24),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Change server',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // Dedicated-box escape hatch: opens the Android Home-app
+                    // picker so the TV can return to its stock launcher without
+                    // ADB.
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () => _openSystemHomeSettings(context, ref),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.tv,
+                                color: MediarrColors.textSecondary, size: 24),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Open Android home app',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _SettingsSectionHeader('About'),
+                    _SettingsRow(
+                      label: 'Client build',
+                      value: kMediarrClientVersion,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -203,11 +232,38 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+class _SettingsSectionHeader extends StatelessWidget {
+  const _SettingsSectionHeader(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          color: MediarrColors.textMuted,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({required this.label, required this.value});
+  const _SettingsRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
 
   final String label;
   final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +282,8 @@ class _SettingsRow extends StatelessWidget {
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(
-              color: MediarrColors.textPrimary,
+            style: TextStyle(
+              color: valueColor ?? MediarrColors.textPrimary,
               fontSize: 18,
               fontWeight: FontWeight.w600,
             ),

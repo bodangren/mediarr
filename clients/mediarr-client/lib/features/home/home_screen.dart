@@ -279,20 +279,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ],
                 ),
               ),
-            const SizedBox(height: 12),
-            NextUpSection(
-              items: nextUp,
-              isLoading: nextUpAsync.isLoading,
-              onOpenSeries: (item) => _openSeriesById(context, ref, item.seriesId),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            // 2026-12-17 UI review: Continue Watching was an orphaned heading at
+            // the bottom edge (cards below the fold). It is the viewer's primary
+            // action, so it now leads the rows and Next up follows.
             if (continueWatching.isNotEmpty)
               ContinueWatchingSection(
                 items: continueWatching,
                 isLoading: continueWatchingAsync.isLoading,
                 onResume: (item) => _resumeContinueWatching(context, ref, item),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            NextUpSection(
+              items: nextUp,
+              isLoading: nextUpAsync.isLoading,
+              onOpenSeries: (item) => _openSeriesById(context, ref, item.seriesId),
+            ),
+            const SizedBox(height: 10),
             _RowSection(
               title: 'Recently Added',
               onSeeAll: () => Navigator.of(context, rootNavigator: true).push(
@@ -729,14 +732,16 @@ class _HeroBanner extends StatelessWidget {
         );
       }
       final year = movie?.year ?? series?.year;
-      if (year != null) parts.add(year.toString());
-      if (!isEpisode) parts.add(_typeLabel(w.mediaType));
+      // A 0 / empty year from the API rendered as an unlabelled "0" between
+      // pipes on the TV (UI review 2026-12-17); only real years belong here.
+      if (year != null && year > 0) parts.add(year.toString());
+      if (!isEpisode && w.mediaType.isNotEmpty) parts.add(_typeLabel(w.mediaType));
       final runtime = _runtimeMinutes;
       if (runtime != null) parts.add(_runtimeLabel(runtime));
     } else if (i is _HeroFromLibrary) {
       final lib = i.item;
-      if (lib.year != null) parts.add(lib.year.toString());
-      parts.add(_typeLabel(lib.type));
+      if (lib.year != null && lib.year! > 0) parts.add(lib.year.toString());
+      if (lib.type.isNotEmpty) parts.add(_typeLabel(lib.type));
       final runtime = _runtimeMinutes;
       if (runtime != null) parts.add(_runtimeLabel(runtime));
     }
@@ -797,9 +802,11 @@ class _HeroBanner extends StatelessWidget {
     // Recently Added off screen, so the first viewport looked static and the
     // only way down was blind scrolling.
     final viewportHeight = MediaQuery.sizeOf(context).height;
-    final band = hasOverview ? 0.36 : 0.32;
-    final contentMin = hasOverview ? 250.0 : 220.0;
-    final height = (viewportHeight * band).clamp(contentMin, 300.0);
+    // 2026-12-17 UI review: one notch shorter so the leading rows fit above the
+    // fold at 1080p (the band is a header, not the page).
+    final band = hasOverview ? 0.32 : 0.30;
+    final contentMin = hasOverview ? 230.0 : 210.0;
+    final height = (viewportHeight * band).clamp(contentMin, 280.0);
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -947,6 +954,26 @@ class _HeroBanner extends StatelessWidget {
                         ),
                       ],
                     ],
+                  ),
+                ],
+                // Resume-position bar: the hero only said "Resume" without
+                // showing how far in the viewer is (UI review 2026-12-17).
+                if (item case final _HeroFromContinueWatching cw
+                    when cw.item.progress > 0) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: 260,
+                    height: 5,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: cw.item.progress.clamp(0.0, 1.0),
+                        backgroundColor: Colors.white24,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          MediarrColors.accentPrimary,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
                 if (_overview != null && _overview!.isNotEmpty) ...[

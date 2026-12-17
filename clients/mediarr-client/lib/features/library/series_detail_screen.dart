@@ -751,20 +751,9 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         ),
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: ActionBar(
-                      actions: actions,
-                      firstActionFocusNode: _firstActionFocusNode,
-                    ),
-                  ),
-                  MetadataSection(
-                    synopsis: series.overview,
-                    network: series.network,
-                  ),
+                  // Watched progress sits directly under the Play CTA, above
+                  // the synopsis: at the old position it was cut off at the
+                  // bottom edge of the screen (UI review 2026-12-17).
                   if (allEpisodes.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -802,6 +791,20 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         ],
                       ),
                     ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: ActionBar(
+                      actions: actions,
+                      firstActionFocusNode: _firstActionFocusNode,
+                    ),
+                  ),
+                  MetadataSection(
+                    synopsis: series.overview,
+                    network: series.network,
+                  ),
                   if (series.seasons.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(

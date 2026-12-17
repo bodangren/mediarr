@@ -125,21 +125,23 @@ class ClockBadge extends StatelessWidget {
             // Measured on the TV 2026-11-19: a 0.35 plate disappeared over the
             // hero's poster. The clock sits above artwork on every screen, so it
             // needs its own scrim and a shadow to stay readable on any frame.
-            color: Colors.black.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white12),
+            // 2026-12-17 (UI review): the bordered plate read like a focusable
+            // button and outranked page titles, so it is now a quiet, borderless
+            // scrim with smaller type and padding.
+            color: Colors.black.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(6),
             boxShadow: const [
-              BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 2)),
+              BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 1)),
             ],
           ),
           child: Padding(
-            padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            padding: padding ?? const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             child: DigitalClock(
               style: style ??
                   const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w600,
+                    color: Color(0xE6FFFFFF),
+                    fontSize: 21,
+                    fontWeight: FontWeight.w500,
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
             ),

@@ -240,7 +240,7 @@ class _AdultItemCardState extends State<AdultItemCard> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: focused ? const Color(0xFFA78BFA) : const Color(0xFF262635),
+                    color: focused ? Colors.white : const Color(0xFF262635),
                     // 4 logical px ring + slight scale: a 1-2px outline was too subtle at 10 feet.
                     width: focused ? 4 : 1,
                   ),

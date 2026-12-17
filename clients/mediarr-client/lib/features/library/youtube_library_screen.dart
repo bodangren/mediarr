@@ -130,7 +130,14 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
   }
 
   void _showYoutubeViewMenu() {
+    final queue = _queue;
     showTvContextMenu(context, title: 'Sort & filter', actions: [
+      if (queue != null)
+        TvContextAction(
+          label: 'Download queue',
+          subtitle: '${queue.summaryLine} · downloads run every 20 minutes',
+          onSelected: () {},
+        ),
       TvContextAction(
         label: _sort == 'added' ? '✓ Recently added' : 'Recently added',
         onSelected: () { setState(() => _sort = 'added'); unawaited(_loadFiltered()); },
@@ -236,15 +243,26 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                   const Text('YouTube',
                       style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 16),
-                  Text(_allMode ? '· ${_filtered.length}${_total > _filtered.length ? ' of $_total' : ''} videos' : '· ${_videos.length} videos',
-                      style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 18)),
+                  Text(
+                    (_allMode
+                            ? '· ${_filtered.length}${_total > _filtered.length ? ' of $_total' : ''} videos'
+                            : '· ${_videos.length} videos') +
+                        (_newCount > 0 ? ' · $_newCount new' : ''),
+                    style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 18),
+                  ),
                 ],
               ),
-              if (_queue != null)
+              // 2026-12-17 UI review: the header exposed operator telemetry
+              // ("704 quarantined · downloads run every 20 minutes"). Only
+              // active work the viewer is waiting on stays here; quarantine and
+              // cadence moved to View -> Download queue.
+              if (_queue != null && _queue!.pending + _queue!.downloading > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    '${_queue!.summaryLine} · downloads run every 20 minutes',
+                    '${_queue!.downloading > 0 ? '${_queue!.downloading} downloading' : ''}'
+                    '${_queue!.downloading > 0 && _queue!.pending > 0 ? ' · ' : ''}'
+                    '${_queue!.pending > 0 ? '${_queue!.pending} queued' : ''}',
                     style: const TextStyle(color: Color(0xFF6B7280), fontSize: 15),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -421,6 +439,27 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.w700)),
                                         ),
+                                      const Spacer(),
+                                      // Same row-level affordance as the channel
+                                      // rows (UI review 2026-12-17).
+                                      FocusableAction(
+                                        autofocus: false,
+                                        variant: FocusableActionVariant.button,
+                                        borderRadius: 8,
+                                        onSelect: _toggleAllMode,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF111827),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: const Color(0xFF262635)),
+                                          ),
+                                          child: const Text(
+                                            'See all',
+                                            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -580,10 +619,18 @@ class _YoutubeCard extends StatelessWidget {
   final double? width;
 
   String _resumeLabel(YoutubeVideo video) {
-    final total = video.position;
-    final minutes = total ~/ 60;
-    final seconds = (total % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
+    String fmt(int total) {
+      final minutes = total ~/ 60;
+      final seconds = (total % 60).toString().padLeft(2, '0');
+      return '$minutes:$seconds';
+    }
+
+    final duration = video.durationSeconds ?? 0;
+    // "Resume · 14:06" read like a duration; showing position / total makes the
+    // label unambiguous (UI review 2026-12-17).
+    return duration > 0
+        ? '${fmt(video.position)} / ${fmt(duration)}'
+        : fmt(video.position);
   }
 
   @override
@@ -617,7 +664,7 @@ class _YoutubeCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: focused ? const Color(0xFFA78BFA) : const Color(0xFF262635),
+                      color: focused ? Colors.white : const Color(0xFF262635),
                       width: focused ? 4 : 1,
                     ),
                   ),
@@ -678,7 +725,7 @@ class _YoutubeCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(2),
                           child: LinearProgressIndicator(
                             value: (video.position / video.durationSeconds!).clamp(0.0, 1.0),
-                            minHeight: 3,
+                            minHeight: 5,
                             backgroundColor: const Color(0xFF262635),
                             valueColor: const AlwaysStoppedAnimation(Color(0xFF8B5CF6)),
                           ),
@@ -697,12 +744,20 @@ class _YoutubeCard extends StatelessWidget {
                           if (video.isWatched) ...[
                             const Icon(Icons.check_circle, color: Color(0xFF22C55E), size: 16),
                             const SizedBox(width: 4),
-                            const Text('Watched',
-                                style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 15)),
+                            const Flexible(
+                              child: Text('Watched',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 15)),
+                            ),
                           ] else if (video.position > 0)
-                            Text(
-                              'Resume · ${_resumeLabel(video)}',
-                              style: const TextStyle(color: Color(0xFFC4B5FD), fontSize: 15),
+                            Flexible(
+                              child: Text(
+                                'Resume · ${_resumeLabel(video)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Color(0xFFC4B5FD), fontSize: 15),
+                              ),
                             ),
                         ],
                       ),

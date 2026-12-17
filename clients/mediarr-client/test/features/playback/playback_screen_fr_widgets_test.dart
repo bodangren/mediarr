@@ -277,7 +277,8 @@ void main() {
       await pumpScreen(tester);
 
       final rewind = tester.widget<Icon>(find.byIcon(Icons.replay_10));
-      final captions = tester.widget<Icon>(find.byIcon(Icons.closed_caption));
+      // With no subtitle track selected the CC button shows its "off" state.
+      final captions = tester.widget<Icon>(find.byIcon(Icons.closed_caption_off));
       final playPause =
           tester.widget<Icon>(find.byIcon(Icons.play_circle_filled));
       expect(rewind.size, 64);

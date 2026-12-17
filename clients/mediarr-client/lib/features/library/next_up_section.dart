@@ -66,8 +66,11 @@ class NextUpSection extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               const gap = 12.0;
-              final cardWidth = ((constraints.maxWidth - gap * 5) / 6).clamp(110.0, 240.0);
-              final cardHeight = cardWidth * 1.5 + 82;
+              // 2026-12-17: seven slimmer cards (was six tall ones) and a
+              // two-line title, so the row does not push Continue Watching
+              // below the fold and long series names stay readable.
+              final cardWidth = ((constraints.maxWidth - gap * 6) / 7).clamp(110.0, 220.0);
+              final cardHeight = cardWidth * 1.5 + 102;
               return SizedBox(
                 height: cardHeight,
                 child: ListView.separated(
@@ -141,15 +144,24 @@ class _NextUpCard extends StatelessWidget {
                   ),
                   Text(
                     item.title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: MediarrColors.textPrimary, fontSize: 15),
+                    style: const TextStyle(
+                      color: MediarrColors.textPrimary,
+                      fontSize: 15,
+                      height: 1.15,
+                    ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     '${item.watchedCount}/${item.totalCount} watched',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: MediarrColors.textSecondary, fontSize: 12),
+                    style: const TextStyle(
+                      color: MediarrColors.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),

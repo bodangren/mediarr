@@ -68,18 +68,20 @@ class SearchKeyboard extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // Rows are left-aligned so the eye can follow a column down (UI review
+        // 2026-12-17: centre-ragged rows made the grid harder to scan).
         for (final row in letterRows)
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [for (final ch in row.split('')) key(ch, () => onCharacter(ch))],
           ),
         for (final row in digitRows)
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [for (final ch in row.split('')) key(ch, () => onCharacter(ch))],
           ),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             FocusableAction(
               variant: FocusableActionVariant.button,
@@ -106,7 +108,12 @@ class SearchKeyboard extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: 24),
             key('', onBackspace, icon: Icons.backspace_outlined),
+            // Clear wipes the whole query; keep it away from Backspace so a
+            // mis-press costs one character, not the search (UI review
+            // 2026-12-17).
+            const Spacer(),
             key('', onClear, icon: Icons.clear),
           ],
         ),

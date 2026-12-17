@@ -58,6 +58,8 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
   /// Derived filter tags (track feature_adult_sections_tags_20261121) and the active ones.
   List<AdultTagCount> _tagChoices = const [];
   final Set<String> _activeTags = {};
+  bool _onlyReview = false;
+
 
   /// Series shelves and the view toggle: Series (shelves) vs All (the flat grid).
   AdultSeriesPage? _seriesPage;
@@ -116,6 +118,7 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
         page: _pageNumber,
         pageSize: widget.pageSize,
         tags: _activeTags.toList(),
+        reviewOnly: _onlyReview,
       );
       await decisionsFuture;
       if (!mounted) return;
@@ -208,9 +211,14 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
     setState(() => _seriesMode = false);
   }
 
-  /// One row of controls: the Series/All toggle and the tag chips (a single D-pad row).
+  /// Filters in two D-pad rows (UI review 2026-12-17): state/action chips
+  /// (Series, Search, All, Needs review, Unwatched, Watched, Kept) and a second
+  /// row for quality/type tags (1080p, 720p, Asian, ...). Nine chips in one row
+  /// overflowed with no scroll affordance and mixed unrelated dimensions.
   Widget _filterControls() {
-    final chips = <Widget>[
+    final page = _page;
+    final needsReview = page?.needsReview ?? 0;
+    final stateChips = <Widget>[
       _chip(
         label: _seriesMode ? 'All items' : 'Series',
         selected: _seriesMode,
@@ -223,36 +231,68 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
       ),
       _chip(
         label: 'All',
-        selected: _activeTags.isEmpty && !_seriesMode,
+        selected: _activeTags.isEmpty && !_seriesMode && !_onlyReview,
         onSelect: () {
-          if (_activeTags.isEmpty) return;
+          if (_activeTags.isEmpty && !_onlyReview) return;
           setState(() {
             _activeTags.clear();
+            _onlyReview = false;
             _pageNumber = 1;
           });
           unawaited(_load());
         },
       ),
+      if (needsReview > 0)
+        _chip(
+          label: 'Needs review ($needsReview)',
+          selected: _onlyReview,
+          warning: true,
+          onSelect: () {
+            setState(() {
+              _onlyReview = !_onlyReview;
+              _pageNumber = 1;
+            });
+            unawaited(_load());
+          },
+        ),
     ];
+    final otherChips = <Widget>[];
     for (final choice in _tagChoices) {
-      chips.add(_chip(
+      final isState = const {'unwatched', 'watched', 'kept'}.contains(choice.tag.toLowerCase());
+      final chip = _chip(
         label: '${choice.label} (${choice.count})',
         selected: _activeTags.contains(choice.tag),
         onSelect: () => unawaited(_toggleTag(choice.tag)),
-      ));
+      );
+      (isState ? stateChips : otherChips).add(chip);
     }
-    return SizedBox(
-      height: 48,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: chips.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) => chips[index],
-      ),
+    Widget row(List<Widget> chips) => SizedBox(
+          height: 46,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: chips.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => chips[index],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row(stateChips),
+        if (otherChips.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          row(otherChips),
+        ],
+      ],
     );
   }
 
-  Widget _chip({required String label, required bool selected, required VoidCallback onSelect}) {
+  Widget _chip({
+    required String label,
+    required bool selected,
+    required VoidCallback onSelect,
+    bool warning = false,
+  }) {
     return FocusableAction(
       variant: FocusableActionVariant.button,
       onSelect: onSelect,
@@ -261,9 +301,15 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           // Accent = focus (drawn by FocusableAction), check = selected: a filled chip.
-          color: selected ? const Color(0xFF2563EB) : const Color(0xFF1F2937),
+          color: selected
+              ? (warning ? const Color(0xFFB45309) : const Color(0xFF2563EB))
+              : const Color(0xFF1F2937),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? const Color(0xFF60A5FA) : const Color(0xFF374151)),
+          border: Border.all(
+            color: selected
+                ? (warning ? const Color(0xFFFBBF24) : const Color(0xFF60A5FA))
+                : (warning ? const Color(0xFF92400E) : const Color(0xFF374151)),
+          ),
         ),
         child: Row(children: [
           if (selected) ...[
@@ -489,7 +535,6 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
                   Expanded(
                     child: Text(
                       '${page?.totalCount ?? 0} items'
-                      '${(page?.needsReview ?? 0) > 0 ? ' · ${page!.needsReview} need review' : ''}'
                       '${_decisions.isNotEmpty ? ' · ${_decisions.length} need a decision' : ''}',
                       style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
                     ),

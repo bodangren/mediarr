@@ -1027,6 +1027,12 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                       'Buffering…',
                       style: TextStyle(color: Colors.white, fontSize: 20),
                     ),
+                    SizedBox(height: 6),
+                    Text(
+                      // There is always a way out: Back only toggles the HUD.
+                      'If this takes long, press Stop to exit',
+                      style: TextStyle(color: Colors.white54, fontSize: 15),
+                    ),
                   ],
                 ),
               ),
@@ -1529,10 +1535,30 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                       onPressed: () => setState(() => _syncOpen = !_syncOpen),
                     ),
                     const SizedBox(width: 8),
-                    _IconActionButton(
-                      icon: Icons.stop_circle_outlined,
-                      tooltip: 'Stop playback',
-                      onPressed: onStop,
+                    // Stop is the deliberate exit (Back only toggles the HUD), so
+                    // it carries a visible label instead of a bare square icon
+                    // (UI review 2026-12-17).
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: onStop,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white12,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.stop_circle_outlined, size: 22, color: Colors.white),
+                            SizedBox(width: 8),
+                            Text('Stop',
+                                style: TextStyle(color: Colors.white, fontSize: 18)),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1593,29 +1619,33 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                             fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
-                        Row(
-                          children: [
-                            Text(
-                              _formatDuration(state.duration),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                        // While the duration is still 0 (buffering / resume),
+                        // showing "00:00 --42:26" contradicted the elapsed time
+                        // and read as a broken clock (UI review 2026-12-17).
+                        if (state.duration > Duration.zero)
+                          Row(
+                            children: [
+                              Text(
+                                _formatDuration(state.duration),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            // Remaining time: reviewers said 00:10 / 27:49 alone makes the viewer do
-                            // the subtraction at 10 feet.
-                            Text(
-                              '-${_formatDuration(state.duration - state.position)}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 18,
-                                fontFeatures: [FontFeature.tabularFigures()],
+                              const SizedBox(width: 10),
+                              // Remaining time: reviewers said 00:10 / 27:49 alone makes the viewer do
+                              // the subtraction at 10 feet.
+                              Text(
+                                '-${_formatDuration(state.duration - state.position < Duration.zero ? Duration.zero : state.duration - state.position)}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 18,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -1630,7 +1660,11 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                         ),
                         const SizedBox(width: 32),
                         _IconActionButton(
-                          icon: state.status == PlaybackStatus.playing
+                          // Buffering is an active session, not a pause: a Play
+                          // triangle there invited a restart press (UI review
+                          // 2026-12-17).
+                          icon: (state.status == PlaybackStatus.playing ||
+                                  state.status == PlaybackStatus.buffering)
                               ? Icons.pause_circle_filled
                               : Icons.play_circle_filled,
                           size: 104,
@@ -1655,7 +1689,15 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                         ],
                         const SizedBox(width: 32),
                         _IconActionButton(
-                          icon: Icons.closed_caption,
+                          icon: state.selectedSubtitleIndex == null
+                              ? Icons.closed_caption_off
+                              : Icons.closed_caption,
+                          color: state.selectedSubtitleIndex == null
+                              ? Colors.white54
+                              : Colors.white,
+                          tooltip: state.selectedSubtitleIndex == null
+                              ? 'Subtitles off'
+                              : 'Subtitles on',
                           onPressed: widget.onShowSubtitlePicker,
                         ),
                       ],

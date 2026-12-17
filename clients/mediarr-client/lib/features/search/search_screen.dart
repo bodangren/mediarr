@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mediarr_client/shared/services/api_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/mediarr_theme.dart';
 import '../../core/widgets/netflix_scaffold.dart';
@@ -37,6 +38,54 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   List<LibrarySearchItem> _results = const [];
   bool _loading = false;
   String? _error;
+
+  /// Recent queries (most recent first), persisted across app restarts so the
+  /// common case costs 1–3 D-pad presses instead of typing the whole title.
+  static const String _recentKey = 'search.recent.v1';
+  static const int _recentMax = 6;
+  List<String> _recent = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadRecent());
+  }
+
+  Future<void> _loadRecent() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final stored = prefs.getStringList(_recentKey) ?? const <String>[];
+      if (mounted) {
+        setState(() => _recent = stored.take(_recentMax).toList(growable: false));
+      }
+    } catch (_) {
+      // Storage unavailable (fresh install / tests): start with no recents.
+    }
+  }
+
+  Future<void> _rememberQuery(String raw) async {
+    final term = raw.trim();
+    if (term.isEmpty) return;
+    final next = <String>[
+      term,
+      ..._recent.where((q) => q.toLowerCase() != term.toLowerCase()),
+    ].take(_recentMax).toList(growable: false);
+    if (mounted) setState(() => _recent = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentKey, next);
+    } catch (_) {
+      // Persistence is best-effort; the in-memory list still helps this session.
+    }
+  }
+
+  void _applyRecent(String term) {
+    _queryController.text = term;
+    _queryController.selection =
+        TextSelection.collapsed(offset: _queryController.text.length);
+    _onQueryChanged(term);
+    unawaited(_runSearch());
+  }
 
   /// One focus node per result card, so Back from a detail screen returns the
   /// remote to the exact card that was opened instead of the top of the grid.
@@ -166,6 +215,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _open(LibrarySearchItem result) async {
+    unawaited(_rememberQuery(_query));
     final client = ref.read(apiClientProvider.notifier);
     final navigator = Navigator.of(context, rootNavigator: true);
     Widget? page;
@@ -243,14 +293,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           // and Down from them the results (asserted by
                           // search_screen_test.dart).
                           Focus(
+                            // The node must be attached here, or `_leaveQueryField`
+                            // never sees the field focused and Down/Back would not
+                            // hand the remote back to the keyboard/results.
+                            focusNode: _queryFocusNode,
                             onKeyEvent: _handleQueryKey,
-                            child: Container(
+                            child: Builder(builder: (fieldContext) {
+                              final focused = Focus.of(fieldContext).hasFocus;
+                              return Container(
                               height: 56,
                               padding: const EdgeInsets.symmetric(horizontal: 12),
                               decoration: BoxDecoration(
                                 color: MediarrColors.surfaceCard,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: MediarrColors.borderSubtle),
+                                border: Border.all(
+                                  color: focused
+                                      ? MediarrColors.accentPrimary
+                                      : MediarrColors.borderSubtle,
+                                  width: focused ? 2 : 1,
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -277,8 +338,53 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   ),
                                 ],
                               ),
-                            ),
+                            );
+                            }),
                           ),
+                          if (_recent.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    'Recent',
+                                    style: TextStyle(color: MediarrColors.textMuted, fontSize: 15),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final term in _recent)
+                                        FocusableAction(
+                                          variant: FocusableActionVariant.button,
+                                          borderRadius: 16,
+                                          onSelect: () => _applyRecent(term),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: MediarrColors.surfaceCard,
+                                              borderRadius: BorderRadius.circular(16),
+                                              border: Border.all(color: MediarrColors.borderSubtle),
+                                            ),
+                                            child: Text(
+                                              term,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: MediarrColors.textPrimary, fontSize: 15),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           SearchKeyboard(
                             onCharacter: _appendCharacter,
@@ -293,7 +399,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
+                          // Before a query every count is zero; four chips reading
+                          // "· 0" are noise on the empty screen (UI review
+                          // 2026-12-17).
+                          if (_query.trim().isNotEmpty)
+                            Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: [

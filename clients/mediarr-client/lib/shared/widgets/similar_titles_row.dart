@@ -222,10 +222,19 @@ class _SimilarTitlesRowState extends ConsumerState<SimilarTitlesRow> {
                               ),
                             ),
                             Text(
-                              '${item.year ?? '—'}',
-                              style: const TextStyle(
-                                color: MediarrColors.textMuted,
-                                fontSize: 14,
+                              item.inLibrary
+                                  ? '${item.year ?? '—'}'
+                                  : '${item.year ?? '—'} · Select to request',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: item.inLibrary
+                                    ? MediarrColors.textMuted
+                                    : MediarrColors.accentPrimary,
+                                fontSize: 13,
+                                fontWeight: item.inLibrary
+                                    ? FontWeight.w400
+                                    : FontWeight.w600,
                               ),
                             ),
                           ],

@@ -38,7 +38,9 @@ class _TvContextMenuDialog extends StatelessWidget {
       backgroundColor: const Color(0xFF111827),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        // Long menus (7+ actions, subtitled rows) can exceed a 720px screen;
+        // the action list scrolls inside a bounded dialog (UI review 2026-12-17).
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 600),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -50,6 +52,12 @@ class _TvContextMenuDialog extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
               const SizedBox(height: 14),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               for (var index = 0; index < actions.length; index++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -66,20 +74,32 @@ class _TvContextMenuDialog extends StatelessWidget {
                         color: const Color(0xFF1F2937),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Row(
+                      // Long subtitles wrap under the label instead of
+                      // overflowing the dialog (the YouTube "Download queue"
+                      // telemetry line, UI review 2026-12-17).
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(actions[index].label,
-                                style: const TextStyle(color: Colors.white, fontSize: 18)),
-                          ),
+                          Text(actions[index].label,
+                              style: const TextStyle(color: Colors.white, fontSize: 18)),
                           if (actions[index].subtitle != null)
-                            Text(actions[index].subtitle!,
-                                style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 15)),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(actions[index].subtitle!,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Color(0xFF9CA3AF), fontSize: 15, height: 1.25)),
+                            ),
                         ],
                       ),
                     ),
                   ),
                 ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 4),
               const Text('Back closes this menu',
                   style: TextStyle(color: Color(0xFF6B7280), fontSize: 14)),

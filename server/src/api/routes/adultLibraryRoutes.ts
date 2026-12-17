@@ -68,6 +68,10 @@ export function registerAdultLibraryRoutes(app: FastifyInstance, deps: ApiDepend
       thumbUrl: (await thumbnails.hasThumbnail(row.id)) ? `/api/adult/items/${row.id}/thumbnail` : null,
     })));
 
+    // 2026-12-17 UI review: the TV's "Needs review (N)" chip is a real filter.
+    // needsReview is derived by the scanner and is not a stored tag, so it needs
+    // its own parameter.
+    const onlyReview = query.review === '1' || query.review === 'true';
     const wantedTags = typeof query.tags === 'string' && query.tags.trim().length > 0
       ? query.tags.split(',').map((tag) => tag.trim().toLowerCase()).filter((tag) => tag.length > 0)
       : [];
@@ -92,7 +96,8 @@ export function registerAdultLibraryRoutes(app: FastifyInstance, deps: ApiDepend
             .some((value) => value.toLowerCase().includes(q));
       })
       // AND semantics: every requested tag must be present.
-      .filter((row) => wantedTags.every((tag) => row.tags.includes(tag)));
+      .filter((row) => wantedTags.every((tag) => row.tags.includes(tag)))
+      .filter((row) => !onlyReview || Boolean((row as { needsReview?: unknown }).needsReview));
     const start = (page - 1) * pageSize;
     return sendSuccess(reply, {
       items: filtered.slice(start, start + pageSize),

@@ -117,7 +117,7 @@ class _RailTile extends StatelessWidget {
     final labelColor =
         selected ? MediarrColors.textPrimary : MediarrColors.textSecondary;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
       decoration: BoxDecoration(
         color: selected
             ? MediarrColors.accentPrimary.withValues(alpha: 0.15)
@@ -305,7 +305,7 @@ class _LeanbackScaffoldState extends State<LeanbackScaffold> {
                   // Music, YouTube, Adult, Search, Settings) the last item fell
                   // below the 720 px TV viewport and the rail scrolled, hiding
                   // Home and Movies whenever focus moved down.
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   children: [
                     for (var i = 0; i < _destinations.length; i++)
                       FocusableAction(

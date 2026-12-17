@@ -329,9 +329,13 @@ class EpisodeListState extends State<EpisodeList> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            // Top inset clears the shell's top-right clock badge so the last
+            // chip of the first row is never hidden behind it (UI review
+            // 2026-12-17: the clock covered the S4 chip's count).
+            padding: const EdgeInsets.fromLTRB(12, 24, 12, 8),
             child: Wrap(
-              spacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (var i = 0; i < widget.data.seasons.length; i++)
                   FocusTraversalOrder(
@@ -457,11 +461,16 @@ class _SeasonChip extends StatelessWidget {
       selected: isSelected,
       onSelected: (_) => onTap(),
       selectedColor: MediarrColors.surfaceElevated,
+      // Compact chips: 17 seasons over three rows left little room for the
+      // episodes (UI review 2026-12-17).
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      visualDensity: VisualDensity.compact,
       labelStyle: TextStyle(
         color: isSelected
             ? MediarrColors.textPrimary
             : MediarrColors.textSecondary,
-        fontSize: 16,
+        fontSize: 15,
       ),
       side: BorderSide(
         color: isSelected

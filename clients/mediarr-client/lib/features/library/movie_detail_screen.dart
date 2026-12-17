@@ -309,24 +309,6 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 title: movie.title,
                 subtitle: movie.year?.toString(),
               ),
-              SimilarTitlesRow(
-                series: false,
-                id: movie.id,
-                heading: 'More like this',
-                onOpenLibraryTitle: (item) async {
-                  final libraryId = item.libraryId;
-                  if (libraryId == null) return;
-                  final full = await ref
-                      .read(apiClientProvider.notifier)
-                      .getMovie(libraryId);
-                  if (full == null || !context.mounted) return;
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MovieDetailScreen(movie: full),
-                    ),
-                  );
-                },
-              ),
               if (movie.effectiveHasFile)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -433,6 +415,28 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                   child: _buildSubtitleArea(),
                 ),
               ],
+              // Recommendations follow the film info and Play/Manage actions:
+              // the old order put the CTA below More like this, so the initial
+              // focus reveal scrolled the Play button to the bottom edge and
+              // pushed the Back control off screen (UI review 2026-12-17).
+              SimilarTitlesRow(
+                series: false,
+                id: movie.id,
+                heading: 'More like this',
+                onOpenLibraryTitle: (item) async {
+                  final libraryId = item.libraryId;
+                  if (libraryId == null) return;
+                  final full = await ref
+                      .read(apiClientProvider.notifier)
+                      .getMovie(libraryId);
+                  if (full == null || !context.mounted) return;
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => MovieDetailScreen(movie: full),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
           ),

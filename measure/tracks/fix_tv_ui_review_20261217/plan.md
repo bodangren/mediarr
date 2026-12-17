@@ -39,11 +39,15 @@ Spec: [spec.md](./spec.md). Screenshots: `device-20261107/screenshots/`.
 
 ## Phase 9 — Playback HUD [checkpoint: f6bfed95]
 
-- [x] Task: Fix time labels (no negative/zero total); buffering state/icon; labelled Stop; CC on/off state — f6bfed95 (client) + server review=1 filter deployed 22:39:30
+- [x] Task: Fix time labels (no negative/zero total); buffering state/icon; labelled Stop; CC on/off state — f6bfed95
+      Client change in `playback_screen.dart` (plus the FR-widget CC-icon expectation); the server
+      `review=1` adult filter was deployed at 22:39:30 and verified live.
 
 ## Phase 10 — Verify and ship
 
-- [x] Task: `flutter analyze --no-pub`, full `flutter test --no-pub`, targeted tests for changed behaviour — f6bfed95 (643 passed, analyze clean, tsc clean)
+- [x] Task: `flutter analyze --no-pub`, full `flutter test --no-pub`, targeted tests for changed behaviour — f6bfed95
+      643 client tests (4 new: playback HUD + search recents), analyze clean, server tsc clean,
+      adult route tests 13/13.
 - [~] Task: Build APK 1.4.9 / 167, publish, install on the TV, re-assert HOME, re-capture screenshots
       Built **1.4.9 / 167** (59.9 MB) and published (manifest sha256 `55a14db4…`, 2026-12-17T14:43:28Z);
       engine restarted 22:39:30 after `playing:false` and the new `review=1` filter verified live

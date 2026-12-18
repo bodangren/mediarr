@@ -1,0 +1,1 @@
+Phase 2 verify evidence for fix_adult_library_stale_rows_20261218: engine restart 22:42:38 (health 200, playing:false, TV offline); POST /api/libraries/adult/import -> scanned 199, created 0, updated 199, notSeen 1, retired 1; DB 200 -> 199 rows, AdultItem 1924 retired, 1792 kept, missing-file audit 0; list API 199 items with no 1924.

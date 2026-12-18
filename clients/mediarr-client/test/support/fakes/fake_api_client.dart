@@ -156,6 +156,7 @@ class FakeMediarrApiClient extends MediarrApiClient {
   Future<List<MusicTrack>> getMusicTracks({String query = '', int limit = 100}) async => musicTracksReturn;
 
   String? lastMusicTracksQuery;
+  int? lastMusicTracksLimit;
 
   @override
   Future<MusicTrackPage> getMusicTrackPage({
@@ -167,6 +168,7 @@ class FakeMediarrApiClient extends MediarrApiClient {
     int? albumId,
   }) async {
     lastMusicTracksQuery = query;
+    lastMusicTracksLimit = limit;
     final filtered = query.isEmpty
         ? musicTracksReturn
         : musicTracksReturn.where((track) {

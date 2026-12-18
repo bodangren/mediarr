@@ -36,6 +36,11 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
   Timer? _searchDebounce;
   String _songsQuery = '';
   int _songsTotal = 0;
+
+  /// Total songs in the library (unfiltered), for the tab-aware header. A
+  /// query narrows `_songsTotal` to the matches; the header keeps the library
+  /// count while the list heading reports the matches (UI review round 2).
+  int _songsLibraryTotal = 0;
   /// Explicit handoff into the content pane: autofocus alone does not move focus away from the
   /// in-screen sidebar when a section loads, which stranded the D-pad on the sidebar.
   final FocusNode _contentFirstNode = FocusNode(debugLabel: 'music-content-first');
@@ -147,14 +152,18 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
       _error = null;
     });
     try {
+      // 500 covers the whole library (464 songs on 2026-12-18): a 200-row page
+      // left 264 songs reachable only by searching, with "Songs · 200 of 464"
+      // offering no way to see the rest (UI review round 2).
       final page = await ref.read(apiClientProvider.notifier).getMusicTrackPage(
             query: query,
-            limit: 200,
+            limit: 500,
           );
       if (!mounted) return;
       setState(() {
         _songs = page.items;
         _songsTotal = page.total;
+        if (query.isEmpty) _songsLibraryTotal = page.total;
       });
       _focusContentAfterBuild();
     } catch (error) {
@@ -386,6 +395,22 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
     );
   }
 
+  /// The header count follows the tab: "21 artists" on every tab was wrong on
+  /// Albums / Recently Added / Songs (UI review round 2, 2026-12-18).
+  String get _headerCountLabel {
+    String plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+    switch (_section) {
+      case _MusicSection.artists:
+        return plural(_artists.length, 'artist', 'artists');
+      case _MusicSection.albums:
+      case _MusicSection.recently:
+        return plural(_albums.length, 'album', 'albums');
+      case _MusicSection.songs:
+        final total = _songsLibraryTotal > 0 ? _songsLibraryTotal : _songsTotal;
+        return plural(total, 'song', 'songs');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final playback = ref.watch(musicPlayerProvider);
@@ -402,7 +427,7 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
                   const Text('Music',
                       style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 16),
-                  Text('${_artists.length} artists',
+                  Text(_headerCountLabel,
                       style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16)),
                 ],
               ),
@@ -501,6 +526,16 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
     );
   }
 
+  String _artistNameFor(int artistId) {
+    for (final artist in _artists) {
+      if (artist.id == artistId) return artist.name;
+    }
+    if (_artistFilter != null && _artistFilter!.id == artistId) {
+      return _artistFilter!.name;
+    }
+    return '';
+  }
+
   Widget _albumGrid() {
     if (_albums.isEmpty) {
       return Center(
@@ -512,46 +547,73 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
       padding: const EdgeInsets.all(16),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 260,
-        // Square artwork + title + meta line; 300 clipped the last line by 1px in the widget test.
-        mainAxisExtent: 340,
+        // Square artwork + title + artist + meta line; 300 clipped the last
+        // line by 1px in the widget test. The artist line keeps the three
+        // "Unknown Album" tiles distinguishable (UI review round 2).
+        mainAxisExtent: 356,
         mainAxisSpacing: 16,
         crossAxisSpacing: 16,
       ),
       itemCount: _albums.length,
       itemBuilder: (context, index) {
         final album = _albums[index];
+        final artistName = _artistNameFor(album.artistId);
         return FocusableAction(
           variant: FocusableActionVariant.poster,
           autofocus: index == 0,
           focusNode: index == 0 ? _contentFirstNode : null,
           onSelect: () => _openAlbum(album),
           onContextMenu: () => _openAlbumMenu(album),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    ref.read(apiClientProvider.notifier).musicArtworkUrl(album.id),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const ColoredBox(
-                      color: Color(0xFF111827),
-                      child: Center(
-                        child: Icon(Icons.album, color: Color(0xFF4B5563), size: 48),
+          // Opaque card behind the whole tile: the caption used to be
+          // transparent over the focus glow, so a focused album showed a purple
+          // caption while every artist tile and video poster stayed dark (UI
+          // review round 2, 2026-12-18).
+          child: DecoratedBox(
+            key: ValueKey('album-card-${album.id}'),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111827),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF262635)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                    child: Image.network(
+                      ref.read(apiClientProvider.notifier).musicArtworkUrl(album.id),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _AlbumCoverFallback(
+                        name: artistName.isEmpty ? album.title : artistName,
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(album.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
-              Text('${_songsLabel(album.trackCount)}${album.year == null ? '' : ' · ${album.year}'}',
-                  style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 14)),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(album.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(artistName.isEmpty ? 'Unknown artist' : artistName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 13)),
+                      const SizedBox(height: 1),
+                      Text('${_songsLabel(album.trackCount)}${album.year == null ? '' : ' · ${album.year}'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFF6B7280), fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -616,14 +678,34 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
             children: [
               Expanded(
                 child: Text(
-                  _songsQuery.isEmpty
-                      ? 'Songs · ${_songs.length} of $_songsTotal'
-                      : 'Results for “$_songsQuery” · ${_songs.length}',
+                  // All songs loaded: "Songs · 464" instead of the old
+                  // "Songs · 200 of 464" that implied an unreachable remainder.
+                  // A library beyond the 500-row page still states the cap.
+                  _songsQuery.isNotEmpty
+                      ? 'Results for “$_songsQuery” · ${_songs.length}'
+                      : _songs.length >= _songsTotal
+                          ? 'Songs · $_songsTotal'
+                          : 'Songs · ${_songs.length} of $_songsTotal',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600),
                 ),
               ),
+              // The green check on a listener's tracks means "played" but had no
+              // legend (UI review round 2, 2026-12-18); show one only when a
+              // played track is actually on screen.
+              if (_songs.any((track) => track.isPlayed))
+                Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.check_circle, color: Color(0xFF22C55E), size: 14),
+                      SizedBox(width: 4),
+                      Text('played', style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 13)),
+                    ],
+                  ),
+                ),
               FocusableAction(
                 variant: FocusableActionVariant.button,
                 onSelect: () => unawaited(_playAllSongs(shuffle: false)),
@@ -1204,6 +1286,71 @@ class _Card extends StatelessWidget {
 }
 
 
+/// Stable palette colour for a name, hashed over the whole string so two
+/// artists with the same initial (Megadeth / Metallica) do not share an
+/// identically coloured avatar or fallback cover.
+Color _artistPaletteColor(String name) {
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return _ArtistAvatar._palette[0];
+  var hash = 0;
+  for (final unit in trimmed.codeUnits) {
+    hash = (hash * 31 + unit) & 0x7fffffff;
+  }
+  return _ArtistAvatar._palette[hash % _ArtistAvatar._palette.length];
+}
+
+/// Generated square cover for an album without artwork.
+///
+/// The old fallback was a flat dark square with a grey disc glyph: three
+/// "Unknown Album" tiles read as failed loads and were indistinguishable (UI
+/// review round 2, 2026-12-18). This mirrors the artist initials avatar so the
+/// Music grid stays coherent.
+class _AlbumCoverFallback extends StatelessWidget {
+  const _AlbumCoverFallback({required this.name});
+
+  /// Artist name when known, else the album title.
+  final String name;
+
+  static String _initials(String value) {
+    final parts = value.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final base = _artistPaletteColor(trimmed);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [base, base.withValues(alpha: 0.55)],
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _initials(trimmed),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.92),
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Icon(Icons.album, color: Colors.white.withValues(alpha: 0.55), size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Initials thumbnail for an artist (no portrait art exists in the API).
 class _ArtistAvatar extends StatelessWidget {
   const _ArtistAvatar({required this.name});
@@ -1223,7 +1370,7 @@ class _ArtistAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmed = name.trim();
     final initial = trimmed.isEmpty ? '?' : trimmed[0].toUpperCase();
-    final base = _palette[trimmed.isEmpty ? 0 : trimmed.codeUnitAt(0) % _palette.length];
+    final base = _artistPaletteColor(trimmed);
     return Container(
       width: 52,
       height: 52,

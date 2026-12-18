@@ -134,6 +134,11 @@ class SettingsScreen extends ConsumerWidget {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
+                            const SizedBox(width: 12),
+                            // A real switch, so the row reads as a toggle and
+                            // not as another navigation row (UI review round 2,
+                            // 2026-12-18). Select on the row still toggles.
+                            _SettingsSwitch(value: autoplay),
                           ],
                         ),
                       ),
@@ -176,6 +181,8 @@ class SettingsScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                            Icon(Icons.chevron_right,
+                                color: MediarrColors.textSecondary, size: 26),
                           ],
                         ),
                       ),
@@ -211,6 +218,8 @@ class SettingsScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                            Icon(Icons.chevron_right,
+                                color: MediarrColors.textSecondary, size: 26),
                           ],
                         ),
                       ),
@@ -226,6 +235,50 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Decorative on/off switch for a row that owns its own Select action.
+///
+/// Not focusable on purpose: the row is the focus stop, and the switch only
+/// has to make the toggle read as a toggle (UI review round 2, 2026-12-18).
+class _SettingsSwitch extends StatelessWidget {
+  const _SettingsSwitch({required this.value});
+
+  /// Null while the preference is still loading (fail closed: off, muted thumb).
+  final bool? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = value == true;
+    return Container(
+      key: const Key('settings-autoplay-switch'),
+      width: 54,
+      height: 30,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: on ? MediarrColors.accentPrimary : MediarrColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: on ? MediarrColors.accentPrimary : MediarrColors.borderSubtle,
+        ),
+      ),
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: value == null
+                ? MediarrColors.textMuted.withValues(alpha: 0.6)
+                : Colors.white,
+          ),
         ),
       ),
     );

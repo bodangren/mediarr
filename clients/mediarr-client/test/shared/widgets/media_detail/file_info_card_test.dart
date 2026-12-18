@@ -104,6 +104,9 @@ void main() {
       // 15 GB worth of bytes → contains "15" and a GB unit.
       expect(find.textContaining('15'), findsOneWidget);
       expect(find.textContaining('GB'), findsOneWidget);
+      // Round 2: the card says what the raw path and size belong to.
+      expect(find.text('File on disk'), findsOneWidget);
+      expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
     });
   });
 

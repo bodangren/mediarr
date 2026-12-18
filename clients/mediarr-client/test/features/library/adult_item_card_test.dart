@@ -61,4 +61,14 @@ void main() {
     await tester.pump();
     expect(activations, 1);
   });
+
+  testWidgets('an item without metadata no longer prints "No metadata"',
+      (tester) async {
+    await tester.pumpWidget(_wrap(AdultItemCard(item: _reviewItem)));
+    expect(find.text('No metadata'), findsNothing,
+        reason: 'Repeating the placeholder on most cards was noise (UI review '
+            'round 2, 2026-12-18).');
+    expect(find.text('NEEDS REVIEW'), findsOneWidget,
+        reason: 'The review badge is still shown.');
+  });
 }

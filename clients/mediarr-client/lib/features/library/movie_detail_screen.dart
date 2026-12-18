@@ -381,7 +381,10 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
                         'Subtitles',
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      const Spacer(),
+                      // Beside the heading, not at the far right edge: the
+                      // Search button used to sit ~1,000 px away from the list
+                      // it searches (UI review round 2, 2026-12-18).
+                      const SizedBox(width: 12),
                       FocusableAction(
                         variant: FocusableActionVariant.button,
                         onSelect: _showSubtitleSearch,

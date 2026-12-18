@@ -136,35 +136,78 @@ class MissingSubtitle {
 }
 
 String _languageName(String code) {
+  // Track rows carry ISO 639-2/B codes (`zho`, `eng`) from `.zho.srt` sidecars
+  // and embedded tracks; the old two-letter-only map printed the raw code, so
+  // the movie detail list read "English / English · HI / ZHO" (UI review round
+  // 2, 2026-12-18). Accept two-letter, three-letter and region tags; Chinese
+  // reads 中文 to match the 中英 / 中文 subtitle badges. Unknown codes still
+  // fall back to the uppercased code rather than a guess.
+  final normalized = code.trim().toLowerCase();
+  final base = normalized.split(RegExp(r'[-_]')).first;
   const map = {
     'en': 'English',
+    'eng': 'English',
     'es': 'Spanish',
+    'spa': 'Spanish',
     'fr': 'French',
+    'fra': 'French',
+    'fre': 'French',
     'de': 'German',
+    'deu': 'German',
+    'ger': 'German',
     'it': 'Italian',
+    'ita': 'Italian',
     'pt': 'Portuguese',
+    'por': 'Portuguese',
     'ru': 'Russian',
+    'rus': 'Russian',
     'ja': 'Japanese',
-    'zh': 'Chinese',
+    'jpn': 'Japanese',
+    'zh': '中文',
+    'zho': '中文',
+    'chi': '中文',
     'ko': 'Korean',
+    'kor': 'Korean',
     'ar': 'Arabic',
+    'ara': 'Arabic',
     'hi': 'Hindi',
+    'hin': 'Hindi',
     'th': 'Thai',
+    'tha': 'Thai',
     'pl': 'Polish',
+    'pol': 'Polish',
     'tr': 'Turkish',
+    'tur': 'Turkish',
     'nl': 'Dutch',
+    'nld': 'Dutch',
+    'dut': 'Dutch',
     'sv': 'Swedish',
+    'swe': 'Swedish',
     'da': 'Danish',
+    'dan': 'Danish',
     'no': 'Norwegian',
+    'nor': 'Norwegian',
     'fi': 'Finnish',
+    'fin': 'Finnish',
     'cs': 'Czech',
+    'ces': 'Czech',
+    'cze': 'Czech',
     'hu': 'Hungarian',
+    'hun': 'Hungarian',
     'el': 'Greek',
+    'ell': 'Greek',
+    'gre': 'Greek',
     'he': 'Hebrew',
+    'heb': 'Hebrew',
     'id': 'Indonesian',
+    'ind': 'Indonesian',
     'vi': 'Vietnamese',
+    'vie': 'Vietnamese',
     'uk': 'Ukrainian',
+    'ukr': 'Ukrainian',
     'ro': 'Romanian',
+    'ron': 'Romanian',
+    'rum': 'Romanian',
   };
-  return map[code.toLowerCase()] ?? code.toUpperCase();
+  return map[base] ?? code.toUpperCase();
 }

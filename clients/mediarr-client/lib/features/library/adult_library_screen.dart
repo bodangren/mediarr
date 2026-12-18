@@ -170,15 +170,38 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
     });
   }
 
+  /// State/action tags are rendered in row 1 (and counted there), so they must
+  /// not consume the top-10 slots of the tag row: that left only seven type
+  /// tags and hid quality:4k / quality:480p entirely (UI review round 2,
+  /// 2026-12-18). The full tag list is kept so the "More tags" picker can
+  /// reach everything.
+  static bool _isStateTag(String tag) =>
+      const {'unwatched', 'watched', 'kept'}.contains(tag.toLowerCase());
+
   Future<void> _loadTagChoices() async {
     try {
       final tags = await widget.api.getAdultTags();
       if (!mounted) return;
-      // A handful of chips only: the strip must stay one D-pad row.
-      setState(() => _tagChoices = tags.take(10).toList(growable: false));
+      setState(() => _tagChoices = List<AdultTagCount>.of(tags, growable: false));
     } catch (_) {
       // Chips are a convenience; a failure must never hide the library.
     }
+  }
+
+  Future<void> _openTagPicker() async {
+    final tags = _tagChoices
+        .where((choice) => !_isStateTag(choice.tag))
+        .toList(growable: false);
+    if (tags.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      barrierColor: const Color(0x99000000),
+      builder: (_) => _AdultTagPickerDialog(
+        tags: tags,
+        initiallyActive: Set<String>.of(_activeTags),
+        onToggle: (tag) => unawaited(_toggleTag(tag)),
+      ),
+    );
   }
 
   Future<void> _toggleTag(String tag) async {
@@ -256,15 +279,51 @@ class _AdultLibraryScreenState extends State<AdultLibraryScreen> {
           },
         ),
     ];
+    // State tags stay in row 1; the tag row shows every quality tag first (so
+    // 4k / 480p are visible), then the top type tags, then any active tag that
+    // would otherwise be hidden, then a picker for the rest. Before, three
+    // state tags consumed top-10 slots and 4k/480p could never be selected
+    // (UI review round 2, 2026-12-18).
     final otherChips = <Widget>[];
+    final nonStateTags = <AdultTagCount>[];
     for (final choice in _tagChoices) {
-      final isState = const {'unwatched', 'watched', 'kept'}.contains(choice.tag.toLowerCase());
-      final chip = _chip(
+      if (_isStateTag(choice.tag)) {
+        stateChips.add(_chip(
+          label: '${choice.label} (${choice.count})',
+          selected: _activeTags.contains(choice.tag),
+          onSelect: () => unawaited(_toggleTag(choice.tag)),
+        ));
+      } else {
+        nonStateTags.add(choice);
+      }
+    }
+    final qualityTags = nonStateTags
+        .where((choice) => choice.tag.toLowerCase().startsWith('quality:'))
+        .toList(growable: false);
+    final topOtherTags = nonStateTags
+        .where((choice) => !choice.tag.toLowerCase().startsWith('quality:'))
+        .take(8)
+        .toList(growable: false);
+    final visibleTags = <AdultTagCount>[...qualityTags, ...topOtherTags];
+    for (final choice in nonStateTags) {
+      if (_activeTags.contains(choice.tag) &&
+          !visibleTags.any((visible) => visible.tag == choice.tag)) {
+        visibleTags.add(choice);
+      }
+    }
+    for (final choice in visibleTags) {
+      otherChips.add(_chip(
         label: '${choice.label} (${choice.count})',
         selected: _activeTags.contains(choice.tag),
         onSelect: () => unawaited(_toggleTag(choice.tag)),
-      );
-      (isState ? stateChips : otherChips).add(chip);
+      ));
+    }
+    if (nonStateTags.length > visibleTags.length) {
+      otherChips.add(_chip(
+        label: 'More tags (${nonStateTags.length})',
+        selected: false,
+        onSelect: () => unawaited(_openTagPicker()),
+      ));
     }
     Widget row(List<Widget> chips) => SizedBox(
           height: 46,
@@ -823,6 +882,112 @@ class _DecisionButton extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full tag picker behind the "More tags" chip.
+///
+/// The chip strip can only show a handful of tags; the API returns 66 (63
+/// non-state). Multi-select toggles apply immediately to the library behind
+/// the dialog; Back closes it and the active chips stay in the strip.
+class _AdultTagPickerDialog extends StatefulWidget {
+  const _AdultTagPickerDialog({
+    required this.tags,
+    required this.initiallyActive,
+    required this.onToggle,
+  });
+
+  final List<AdultTagCount> tags;
+  final Set<String> initiallyActive;
+  final ValueChanged<String> onToggle;
+
+  @override
+  State<_AdultTagPickerDialog> createState() => _AdultTagPickerDialogState();
+}
+
+class _AdultTagPickerDialogState extends State<_AdultTagPickerDialog> {
+  late final Set<String> _selected = Set<String>.of(widget.initiallyActive);
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: const Color(0xFF111827),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 600),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('All tags',
+                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              const Text('Select to toggle a tag; Back closes this dialog.',
+                  style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 14)),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var index = 0; index < widget.tags.length; index++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: FocusableAction(
+                            variant: FocusableActionVariant.button,
+                            autofocus: index == 0,
+                            onSelect: () {
+                              final tag = widget.tags[index].tag;
+                              setState(() {
+                                if (!_selected.remove(tag)) _selected.add(tag);
+                              });
+                              widget.onToggle(tag);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: _selected.contains(widget.tags[index].tag)
+                                    ? const Color(0xFF1E3A8A)
+                                    : const Color(0xFF1F2937),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: _selected.contains(widget.tags[index].tag)
+                                      ? const Color(0xFF60A5FA)
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  if (_selected.contains(widget.tags[index].tag)) ...[
+                                    const Icon(Icons.check, size: 18, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                  ],
+                                  Expanded(
+                                    child: Text(widget.tags[index].label,
+                                        style: const TextStyle(color: Colors.white, fontSize: 17)),
+                                  ),
+                                  Text('${widget.tags[index].count}',
+                                      style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 15)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text('Back closes this dialog',
+                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 14)),
+            ],
+          ),
         ),
       ),
     );

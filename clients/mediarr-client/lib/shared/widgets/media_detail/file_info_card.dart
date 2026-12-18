@@ -37,6 +37,27 @@ class FileInfoCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Label the card: the raw `/data/Movies/...` path and size sat in an
+            // unlabeled box (UI review round 2, 2026-12-18). "File on disk"
+            // tells the viewer what the path is; the series detail uses the same
+            // card for its size-only variant.
+            const Row(
+              children: [
+                Icon(Icons.folder_outlined,
+                    size: 16, color: MediarrColors.textSecondary),
+                SizedBox(width: 6),
+                Text(
+                  'File on disk',
+                  style: TextStyle(
+                    color: MediarrColors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
             // Quality badge. The API falls back to the quality-profile name,
             // whose default is the meaningless "Any" — the same noise that was
             // removed from poster tiles (device capture 2026-11-08).

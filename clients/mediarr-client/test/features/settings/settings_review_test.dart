@@ -40,5 +40,12 @@ void main() {
     expect(find.text('Not connected'), findsWidgets);
     expect(find.text('Open Android home app'), findsOneWidget);
     expect(find.text('Change server'), findsOneWidget);
+
+    // Round 2 (2026-12-18): the autoplay row reads as a toggle (a switch) and
+    // the two navigation rows read as actions (a chevron), so the rows are no
+    // longer three identical cards.
+    expect(find.byKey(const Key('settings-autoplay-switch')), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(2),
+        reason: 'Change server and Open Android home app each get a chevron.');
   });
 }

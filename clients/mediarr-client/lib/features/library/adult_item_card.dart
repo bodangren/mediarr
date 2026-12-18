@@ -283,16 +283,20 @@ class _AdultItemCardState extends State<AdultItemCard> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle.isEmpty ? 'No metadata' : subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: subtitle.isEmpty ? const Color(0xFF6B7280) : const Color(0xFF9CA3AF),
-                        fontSize: 13,
+                    // "No metadata" on most cards was noise (UI review round 2,
+                    // 2026-12-18): hide the line when there is nothing to say.
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF9CA3AF),
+                          fontSize: 13,
+                        ),
                       ),
-                    ),
+                    ],
                     if (widget.item.needsReview) ...[
                       const SizedBox(height: 6),
                       Text(

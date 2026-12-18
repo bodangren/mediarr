@@ -171,8 +171,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // continue-watching entry (so Play resumes); otherwise the first
     // recently-added media item. The fallback generic "Welcome" copy is
     // only used when neither source has data yet.
-    final continueWatching =
-        continueWatchingAsync.dataOrNull ?? const <ContinueWatchingItem>[];
+    // A Continue Watching card must carry real progress: a 3-second sliver of a
+    // 43-minute episode is an unstarted episode, not something to resume (UI
+    // review round 2, 2026-12-18). The same list feeds the hero, so both the
+    // row and the featured banner drop those entries.
+    final continueWatching = (continueWatchingAsync.dataOrNull ??
+            const <ContinueWatchingItem>[])
+        .where(isResumeWorthy)
+        .toList(growable: false);
     final nextUp = nextUpAsync.dataOrNull ?? const <NextUpItem>[];
     final recentlyAdded =
         recentlyAddedAsync.dataOrNull ?? const <LibraryItem>[];

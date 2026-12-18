@@ -142,8 +142,12 @@ void main() {
       await pumpSeries(tester);
       expect(find.text('A Watched Show'), findsWidgets);
 
-      await tester.tap(find.text('View'));
+      await tester.tap(find.text('Sort & filter'));
       await tester.pumpAndSettle();
+      expect(find.text('SORT'), findsOneWidget,
+          reason: 'Sort rows sit under a Sort heading.');
+      expect(find.text('SHOW'), findsOneWidget,
+          reason: 'Filter rows sit under a Show heading.');
       await tester.tap(find.text('Unwatched'));
       await tester.pumpAndSettle();
 
@@ -161,7 +165,7 @@ void main() {
     testWidgets('the View menu sorts by year newest first', (tester) async {
       await pumpSeries(tester);
 
-      await tester.tap(find.text('View'));
+      await tester.tap(find.text('Sort & filter'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Year (newest)'));
       await tester.pumpAndSettle();

@@ -2,14 +2,26 @@ import 'package:flutter/material.dart';
 
 import 'netflix_scaffold.dart';
 
+void _noopContextAction() {}
+
 /// One action in a TV context menu. The menu is D-pad navigable and Back closes it (standard modal
 /// pop), so it never traps the remote.
 class TvContextAction {
-  const TvContextAction({required this.label, required this.onSelected, this.subtitle});
+  const TvContextAction({required this.label, required this.onSelected, this.subtitle})
+      : isHeader = false;
+
+  /// A non-focusable group heading ("Sort", "Show"). It gives a mixed menu such
+  /// as "Sort & filter" two labelled groups instead of one unlabeled list with
+  /// two check marks at once (UI review round 2, 2026-12-18).
+  const TvContextAction.heading(this.label)
+      : onSelected = _noopContextAction,
+        subtitle = null,
+        isHeader = true;
 
   final String label;
   final String? subtitle;
   final void Function() onSelected;
+  final bool isHeader;
 }
 
 /// Shows a centred context menu for the focused item. Selection runs the action after the menu
@@ -34,6 +46,8 @@ class _TvContextMenuDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The first selectable row takes autofocus; headings are not focus stops.
+    final firstActionIndex = actions.indexWhere((action) => !action.isHeader);
     return Dialog(
       backgroundColor: const Color(0xFF111827),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -59,43 +73,61 @@ class _TvContextMenuDialog extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
               for (var index = 0; index < actions.length; index++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: FocusableAction(
-                    variant: FocusableActionVariant.button,
-                    autofocus: index == 0,
-                    onSelect: () {
-                      Navigator.of(context).pop();
-                      actions[index].onSelected();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1F2937),
-                        borderRadius: BorderRadius.circular(8),
+                if (actions[index].isHeader)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: index == 0 ? 0 : 10,
+                      bottom: 6,
+                      left: 4,
+                    ),
+                    child: Text(
+                      actions[index].label.toUpperCase(),
+                      style: const TextStyle(
+                        color: Color(0xFF9CA3AF),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
                       ),
-                      // Long subtitles wrap under the label instead of
-                      // overflowing the dialog (the YouTube "Download queue"
-                      // telemetry line, UI review 2026-12-17).
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(actions[index].label,
-                              style: const TextStyle(color: Colors.white, fontSize: 18)),
-                          if (actions[index].subtitle != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(actions[index].subtitle!,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: Color(0xFF9CA3AF), fontSize: 15, height: 1.25)),
-                            ),
-                        ],
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      autofocus: index == firstActionIndex,
+                      onSelect: () {
+                        Navigator.of(context).pop();
+                        actions[index].onSelected();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F2937),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        // Long subtitles wrap under the label instead of
+                        // overflowing the dialog (the YouTube "Download queue"
+                        // telemetry line, UI review 2026-12-17).
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(actions[index].label,
+                                style: const TextStyle(color: Colors.white, fontSize: 18)),
+                            if (actions[index].subtitle != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(actions[index].subtitle!,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        color: Color(0xFF9CA3AF), fontSize: 15, height: 1.25)),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                     ],
                   ),
                 ),

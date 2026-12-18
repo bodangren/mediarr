@@ -451,9 +451,12 @@ class _SeasonChip extends StatelessWidget {
             Text('$onDiskCount/$totalCount'),
           ],
           // Library tracking at a glance: how much of this season is watched.
+          // Spelled out, not a second tick: the violet check on a selected chip
+          // already means "this season", and "✓ S2 16/16 · ✓3" read as two
+          // ticks (UI review round 2, 2026-12-18).
           if (watchedCount > 0)
             Text(
-              ' · ✓$watchedCount',
+              ' · $watchedCount watched',
               style: TextStyle(color: MediarrColors.statusSuccess),
             ),
         ],

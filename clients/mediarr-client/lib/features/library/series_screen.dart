@@ -218,7 +218,7 @@ class _SeriesScreenState extends ConsumerState<SeriesScreen> {
                                 ),
                                 SizedBox(width: 6),
                                 Text(
-                                  'View',
+                                  'Sort & filter',
                                   style: TextStyle(
                                     color: MediarrColors.textPrimary,
                                     fontSize: 16,
@@ -361,6 +361,9 @@ class _SeriesScreenState extends ConsumerState<SeriesScreen> {
       context,
       title: 'Sort & filter',
       actions: [
+        // Two labelled groups: before, sort and filter rows shared one unlabeled
+        // list with two check marks at once (UI review round 2, 2026-12-18).
+        const TvContextAction.heading('Sort'),
         TvContextAction(
           label: _sortBy == 'title' && _sortAsc ? '✓ Title A–Z' : 'Title A–Z',
           onSelected: () => setState(() {
@@ -386,6 +389,7 @@ class _SeriesScreenState extends ConsumerState<SeriesScreen> {
             _sortAsc = false;
           }),
         ),
+        const TvContextAction.heading('Show'),
         TvContextAction(
           label: _filter == 'all' ? '✓ All series' : 'All series',
           onSelected: () => setState(() => _filter = 'all'),

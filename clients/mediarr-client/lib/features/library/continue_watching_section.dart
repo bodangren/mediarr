@@ -12,6 +12,27 @@ final continueWatchingProvider = FutureProvider<List<ContinueWatchingItem>>((ref
   return client.getContinueWatching();
 });
 
+/// Minimum played position, in seconds, before a title counts as "in progress".
+///
+/// The API lists every row with `position > 0`, which includes a 3-second sliver
+/// of a 43-minute episode: those rendered as 0%/1% cards with an empty bar next
+/// to real 74% cards (UI review round 2, 2026-12-18: The Expanse S02E13 at 3 s,
+/// American Dad! S02E04 at 17 s, HIMYM S05E01 at 10 s, Archer S01E01 at 11 s).
+const int kResumeMinPositionSeconds = 30;
+
+/// Minimum fraction played before a title counts as "in progress": a 31-second
+/// start of a two-hour film is still an unstarted film (0 % on the card).
+const double kResumeMinProgress = 0.01;
+
+/// True when a Continue Watching entry has real progress worth resuming.
+///
+/// Both a minimum position and a minimum fraction must be met. The "Next up"
+/// row already owns next-episode suggestions, so a barely-opened episode does
+/// not need a Continue Watching card.
+bool isResumeWorthy(ContinueWatchingItem item) =>
+    item.position >= kResumeMinPositionSeconds &&
+    item.progress >= kResumeMinProgress;
+
 class ContinueWatchingSection extends StatelessWidget {
   const ContinueWatchingSection({
     super.key,

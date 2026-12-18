@@ -2,7 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediarr_client/core/theme/mediarr_theme.dart';
+import 'package:mediarr_client/shared/models/subtitle_availability.dart';
 import 'package:mediarr_client/shared/widgets/poster_card.dart';
+import 'package:mediarr_client/shared/widgets/subtitle_badge.dart';
 
 void main() {
   Widget buildTestApp({required Widget child}) {
@@ -170,6 +172,94 @@ void main() {
 
       expect(find.text('Missing'), findsNothing,
           reason: 'An unmonitored title is not a problem to flag.');
+    });
+  });
+
+  // UI review round 2 (2026-12-18): the subtitle pill and the watched tick sat
+  // on the artwork and covered poster titles ("中文" over 50 First Dates, "EN"
+  // over Rock & Roll Hall of Fame, "无字幕" over Adele and Everything After).
+  // They now live in the footer, and the series count says what it means.
+  group('footer status line', () {
+    testWidgets('subtitle badge sits below the art, not on it', (tester) async {
+      await tester.pumpWidget(buildTestApp(
+        child: const SizedBox(
+          width: 165,
+          height: 285,
+          child: PosterCard(
+            title: '50 First Dates',
+            posterUrl: '/api/images/poster-50.jpg',
+            hasFile: true,
+            monitored: true,
+            subtitleAvailability: SubtitleAvailability(zh: true),
+          ),
+        ),
+      ));
+
+      final art = tester.getRect(find.byType(CachedNetworkImage));
+      final badge = tester.getRect(find.byType(SubtitleBadge));
+      expect(badge.top, greaterThanOrEqualTo(art.bottom),
+          reason: 'The subtitle pill belongs under the artwork, not over it.');
+      expect(find.text('中文'), findsOneWidget);
+    });
+
+    testWidgets('a watched movie says Watched in the footer', (tester) async {
+      await tester.pumpWidget(buildTestApp(
+        child: const SizedBox(
+          width: 165,
+          height: 285,
+          child: PosterCard(
+            title: '12 Angry Men',
+            posterUrl: '/api/images/poster-12.jpg',
+            hasFile: true,
+            watched: true,
+          ),
+        ),
+      ));
+
+      expect(find.text('Watched'), findsOneWidget);
+      expect(find.text('✓'), findsNothing,
+          reason: 'The bare tick over the artwork is gone.');
+    });
+
+    testWidgets('a series shows the watched episode count as words',
+        (tester) async {
+      await tester.pumpWidget(buildTestApp(
+        child: const SizedBox(
+          width: 165,
+          height: 285,
+          child: PosterCard(
+            title: 'American Dad!',
+            posterUrl: '/api/images/poster-ad.jpg',
+            hasFile: true,
+            watchedCount: 10,
+          ),
+        ),
+      ));
+
+      expect(find.text('10 watched'), findsOneWidget,
+          reason: 'A series count is "10 watched", not a bare green "✓ 10" '
+              'that means something different on a movie poster.');
+      expect(find.text('✓ 10'), findsNothing);
+    });
+
+    testWidgets('a card can carry both subtitle and watched markers',
+        (tester) async {
+      await tester.pumpWidget(buildTestApp(
+        child: const SizedBox(
+          width: 165,
+          height: 285,
+          child: PosterCard(
+            title: '50 First Dates',
+            posterUrl: '/api/images/poster-50.jpg',
+            hasFile: true,
+            subtitleAvailability: SubtitleAvailability(zh: true),
+            watched: true,
+          ),
+        ),
+      ));
+
+      expect(find.byType(SubtitleBadge), findsOneWidget);
+      expect(find.text('Watched'), findsOneWidget);
     });
   });
 

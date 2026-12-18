@@ -52,19 +52,22 @@ class PosterCard extends StatelessWidget {
   /// Remote Menu-key action for this poster (context menu).
   final VoidCallback? onContextMenu;
 
-  /// Renders a watched check badge over the poster (library tracking).
+  /// Watched state for a movie poster: shows `Watched` in the footer (library
+  /// tracking). The tick used to sit on the artwork, where it covered the
+  /// poster's own title (UI review round 2, 2026-12-18).
   final bool watched;
 
-  /// Watched episode count for a series poster: shown as '✓ n' instead of a bare check.
+  /// Watched episode count for a series poster: shown as `n watched` in the
+  /// footer.
   final int? watchedCount;
 
   /// Optional focus node, so the host can restore focus to this tile after a
   /// detail route pops (library screens keep one node per item).
   final FocusNode? focusNode;
 
-  /// Server-truth subtitle availability for the tile's badge (FR-5). Null
-  /// hides the badge — several list payloads do not carry the field yet, and a
-  /// guess would be worse than nothing.
+  /// Server-truth subtitle availability for the tile's badge (FR-5). Shown in
+  /// the card footer; null hides it — several list payloads do not carry the
+  /// field yet, and a guess would be worse than nothing.
   final SubtitleAvailability? subtitleAvailability;
 
   @override
@@ -80,11 +83,8 @@ class PosterCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (posterUrl != null)
-                  CachedNetworkImage(
+            child: posterUrl != null
+                ? CachedNetworkImage(
                     imageUrl: ApiConfig.image(posterUrl!),
                     fit: BoxFit.cover,
                     placeholder: (_, __) =>
@@ -92,37 +92,7 @@ class PosterCard extends StatelessWidget {
                     errorWidget: (_, __, ___) =>
                         PosterPlaceholder(title: title),
                   )
-                else
-                PosterPlaceholder(title: title),
-                if (hasFile && subtitleAvailability != null)
-                  Positioned(
-                    top: 6,
-                    left: 6,
-                    child: SubtitleBadge(
-                      availability: subtitleAvailability!,
-                      compact: true,
-                    ),
-                  ),
-                if (watched || (watchedCount ?? 0) > 0)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(color: Color(0xCC000000), shape: BoxShape.circle),
-                      child: Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Text(
-                            watchedCount != null && watchedCount! > 0 ? '✓ $watchedCount' : '✓',
-                            style: const TextStyle(color: Color(0xFF22C55E), fontSize: 16, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+                : PosterPlaceholder(title: title),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -183,6 +153,58 @@ class PosterCard extends StatelessWidget {
                       const _MissingBadge(),
                     ],
                   ],
+                ),
+                const SizedBox(height: 2),
+                // Status line in the footer: the subtitle pill and the watched
+                // marker used to sit on the artwork and cover poster titles
+                // ("中文" over 50 First Dates, "无字幕" over Adele and
+                // Everything After; UI review round 2, 2026-12-18). A fixed
+                // height keeps the artwork the same height on every card.
+                SizedBox(
+                  height: 18,
+                  child: Row(
+                    children: [
+                      if (hasFile && subtitleAvailability != null)
+                        SubtitleBadge(
+                          availability: subtitleAvailability!,
+                          compact: true,
+                        ),
+                      // The watched label takes whatever width the subtitle
+                      // pill leaves and ellipsizes instead of overflowing a
+                      // 129 px unfocused footer (the old layout gave it its
+                      // intrinsic width).
+                      if (watched || (watchedCount ?? 0) > 0) ...[
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              const Icon(
+                                Icons.check,
+                                size: 13,
+                                color: Color(0xFF22C55E),
+                              ),
+                              const SizedBox(width: 2),
+                              Flexible(
+                                child: Text(
+                                  watchedCount != null && watchedCount! > 0
+                                      ? '$watchedCount watched'
+                                      : 'Watched',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF22C55E),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),

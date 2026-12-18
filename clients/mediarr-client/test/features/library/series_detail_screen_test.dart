@@ -818,8 +818,10 @@ void main() {
 
     // Library tracking on the detail pane: 2 of 3 episodes finished.
     expect(find.text('2 of 3 watched'), findsOneWidget);
-    // The season chip carries a compact watched tally with the on-disk count.
-    expect(find.textContaining('✓2'), findsWidgets);
+    // The season chip spells out the watched tally next to the on-disk count
+    // (round 2: the selected chip used to show two ticks).
+    expect(find.textContaining('2 watched'), findsWidgets);
+    expect(find.textContaining('✓2'), findsNothing);
   });
 
     testWidgets(

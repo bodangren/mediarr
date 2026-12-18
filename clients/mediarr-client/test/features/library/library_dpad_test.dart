@@ -152,7 +152,7 @@ void main() {
       // field, which must own its focus.
       await pressDpad(tester, LogicalKeyboardKey.arrowRight);
       expectVisibleFocus('right to view');
-      expect(focusedText(), contains('View'));
+      expect(focusedText(), contains('Sort & filter'));
       await pressDpad(tester, LogicalKeyboardKey.arrowRight);
       expectVisibleFocus('right to search');
       expectSearchOwnsFocus(tester);

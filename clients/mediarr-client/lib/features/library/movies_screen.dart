@@ -243,17 +243,22 @@ class _MoviesScreenState extends ConsumerState<MoviesScreen> {
                                 color: MediarrColors.borderSubtle,
                               ),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.tune,
                                   color: MediarrColors.textPrimary,
                                   size: 20,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'View',
-                                  style: TextStyle(
+                                  // Narrow windows (desktop/test sizes) also
+                                  // carry the Collections button + search field;
+                                  // the short label keeps the header row inside
+                                  // the width. The dialog title stays
+                                  // "Sort & filter".
+                                  wide ? 'Sort & filter' : 'Sort',
+                                  style: const TextStyle(
                                     color: MediarrColors.textPrimary,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
@@ -492,6 +497,10 @@ class _MoviesScreenState extends ConsumerState<MoviesScreen> {
       context,
       title: 'Sort & filter',
       actions: [
+        // Two labelled groups: before, three sort rows and three filter rows
+        // sat in one unlabeled list with two check marks at once (UI review
+        // round 2, 2026-12-18).
+        const TvContextAction.heading('Sort'),
         TvContextAction(
           label: query.sortBy == 'title' ? '✓ Title A–Z' : 'Title A–Z',
           onSelected: () => ref.read(movieLibraryQueryProvider.notifier).state =
@@ -511,6 +520,7 @@ class _MoviesScreenState extends ConsumerState<MoviesScreen> {
           onSelected: () => ref.read(movieLibraryQueryProvider.notifier).state =
               query.copyWith(sortBy: 'added', sortAsc: false),
         ),
+        const TvContextAction.heading('Show'),
         TvContextAction(
           label: query.monitored == null ? '✓ All movies' : 'All movies',
           onSelected: () => ref.read(movieLibraryQueryProvider.notifier).state =

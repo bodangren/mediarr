@@ -1,0 +1,6 @@
+Phase 3 (Movie detail / Adult / Settings) of fix_tv_ui_review_round2_20261218.
+- Subtitle language map handles ISO 639-2/B + region tags: zho/chi/zh -> 中文, eng -> English; the movie detail list no longer prints ZHO.
+- Movie detail: Search button sits 12 px after the Subtitles heading (was at the far right edge); FileInfoCard labelled 'File on disk'.
+- Adult: all tags kept; state tags no longer consume tag-row slots; quality tags shown first so 4k/480p are visible; More tags opens a full multi-select picker; 'No metadata' hidden.
+- Settings: autoplay row shows a decorative switch; Change server / Open Android home app get chevrons.
+Tests: subtitle_models_test, movie_detail_round2_test, file_info_card label test, adult_round2_test (4k/480p chips + picker), adult_item_card No-metadata test, settings_review switch/chevron assertions; full suite 678 passed, analyze clean.

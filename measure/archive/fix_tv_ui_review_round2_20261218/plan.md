@@ -69,42 +69,34 @@ Spec: [spec.md](./spec.md). 1.4.10/168 device captures: `/tmp` review set; final
       `Type to search...` prompt. `SearchKeyboard` accepts a focus node for its first key.
       Tests: `search_keyboard_toggle_test`, updated `search_screen_test` / `search_recents_test`.
 
-## Phase 6 — Verify and ship [checkpoint: TBD]
+## Phase 6 — Verify and ship [checkpoint: 7d66e234]
 
 - [x] Task: Targeted tests, full `flutter test --no-pub`, `flutter analyze --no-pub` — 2996b50e
       `flutter analyze --no-pub`: No issues found. Full `flutter test --no-pub`: **678 passed**
       (was 649; +29 new/updated tests across the 11 items). One intermediate failure — the
       800 px router test overflowed the Movies header after the trigger rename — fixed with the
       responsive `Sort` label (`d1c1fa87`).
-- [~] Task: Build/publish/install APK 1.4.11/169, verify on the TV, re-capture changed screens
+- [x] Task: Build/publish/install APK 1.4.11/169, verify on the TV, re-capture changed screens — 7d66e234
       **Built** `build/app/outputs/flutter-apk/app-release.apk` (60.0 MB, 21:55); **published** 1.4.11 /
       169 (sha256 `3d55a952…`, manifest 21:56). **Installed** 22:08:42 in a confirmed idle window
       (`playing:false` twice, 5 s apart); HOME re-asserted (`com.mediarr.mediarr_client/.MainActivity`);
-      `versionName=1.4.11`, `versionCode=169`. On-device so far: the Adult screen shows the new
-      `4k (4)` / `480p (2)` chips; 1.4.11/169 telemetry is arriving (29 smoke records before 22:27;
-      the 6 adult-1924 player errors led to the stale-row track above). **Remaining:** the owner
-      turned the TV off at ~22:33 (adb offline, ping no reply), so the changed screens have not yet
-      been re-captured; the capture set `device-20261107/screenshots/after-1.4.11/` awaits the TV
-      being back online. No functional regression seen on 1.4.11 in the telemetry.
-- [ ] Task: Archive this track and update `measure/tracks.md`
-      **TV re-capture checklist (pending; TV off since 22:33, re-checked 23:32–23:35 — adb empty, ping
-      100% loss, LAN scan found no host on :5555).** Before capturing, confirm `playing:false` twice
-      5 s apart; never tap while the owner is playing. Capture set goes to
-      `device-20261107/screenshots/after-1.4.11/` (same names as the 1.4.10 baseline where possible):
-      1. Home — Continue Watching excludes 0%/1% items; poster footers show `Watched` / `N watched`.
-      2. Movies — poster footer badges; `Sort & filter` trigger; menu has `Sort` and `Show` headings.
-      3. Series — same footer badges and grouped menu.
-      4. Series detail — season chip ends with `· N watched`.
-      5. Movie detail — subtitles show `中文`/`English`; Search sits ~12 px after the Subtitles
-         heading; file card label `File on disk`.
-      6. Music — opaque album cards with artist names / initials fallback; tab-aware header count;
-         `Songs · N` (full list); `played` legend.
-      7. YouTube → All videos — `NEW` badge on <24 h items; rail focus ring inset on any screen.
-      8. Adult — `4k (4)` / `480p (2)` chips, `More tags (N)` picker; no `No metadata` on cards.
-         Do not capture explicit art (omit or redact as in `07_adult_redacted.png`).
-      9. Settings — autoplay switch; chevrons on `Change server` and `Open Android home app`.
-      10. Search — Hide/Show keyboard toggle; full-width results; `Recent searches` /
-          `Search your library` empty state; no duplicated prompt.
-      Also re-confirm `dumpsys package com.mediarr.mediarr_client | grep versionName` = 1.4.11 / 169
-      and HOME still resolves (`tv-launcher-recover.sh` if needed). Then update this task `[x]` with
-      the capture commit, write `metadata.json`, archive the folder and mark the registry ARCHIVED.
+      `versionName=1.4.11`, `versionCode=169`. Re-confirmed 2026-12-19: HOME still resolves to the
+      client (`isDefault=true`), engine health 200, `playing:false` before/after the capture pass.
+      **TV verified 2026-12-19 05:57–06:14** after the owner's TV answered ping/adb at 05:55: all 10
+      changed screens captured at 1920×1080 and checked against the round-2 items — 22 files in
+      `device-20261107/screenshots/after-1.4.11/` (Adult redacted/cropped), details in
+      `device-20261107/tv-verify-1.4.11-20261219.md`. Confirmed on device: Home threshold filters
+      The Expanse 0.12% / American Dad 1.29% (17 s) / HIMYM 0.77% (4 worthy rows); Movies/Series
+      footer `Watched` / `N watched` + grouped Sort & filter menus (SORT/SHOW); Archer chips
+      `S3 10/10 · 10 watched`, `S8 8/8 · 6 watched`; 50 First Dates `中文` + Search beside
+      `Subtitles` + `File on disk`; Music `21 artists` / `46 albums` / `464 songs` + `Songs · 464`
+      + `played` ✓; YouTube `NEW · today` badge + `22 videos · 1 new`; Adult `4k (4)` / `480p (2)` /
+      `More tags (62)` + All tags dialog, no `No metadata`; Settings autoplay switch + chevrons +
+      `Client build 1.4.11 (169)`; Search Hide/Show keyboard, full-width results, empty state.
+      Observation: the YouTube screen kept a pre-sleep `5 new` state until Home → YouTube reloaded
+      it (fresh All videos grid was correct); not a round-2 regression, noted for a future refresh
+      item.
+- [x] Task: Archive this track and update `measure/tracks.md` — 7d66e234
+      Archived to `measure/archive/fix_tv_ui_review_round2_20261218/`; `metadata.json` written; the
+      registry line is marked ARCHIVED 2026-12-19. The 10-point re-capture checklist was completed in
+      the verification commit `7d66e234`.

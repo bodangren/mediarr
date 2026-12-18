@@ -1,0 +1,13 @@
+{
+  "track": "fix_tv_ui_review_round2_20261218",
+  "title": "TV Client UI review — round 2 (1.4.11)",
+  "phases": 6,
+  "actual_tasks": 14,
+  "completed_tasks": 14,
+  "checkpoints": ["d1c1fa87", "04d8ea9b", "2ae3304d", "5c78b08d", "2996b50e", "7d66e234"],
+  "commits": ["d1c1fa87", "04d8ea9b", "2ae3304d", "5c78b08d", "2996b50e", "989033cc", "2346ff68", "29e44a86", "7d66e234"],
+  "screenshots": "device-20261107/screenshots/after-1.4.11/",
+  "verification": "device-20261107/tv-verify-1.4.11-20261219.md",
+  "client_builds": ["1.4.11 / 169 (sha256 3d55a952…)"],
+  "archived_at": "2026-12-19"
+}

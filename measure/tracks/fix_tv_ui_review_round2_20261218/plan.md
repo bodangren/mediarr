@@ -87,3 +87,24 @@ Spec: [spec.md](./spec.md). 1.4.10/168 device captures: `/tmp` review set; final
       been re-captured; the capture set `device-20261107/screenshots/after-1.4.11/` awaits the TV
       being back online. No functional regression seen on 1.4.11 in the telemetry.
 - [ ] Task: Archive this track and update `measure/tracks.md`
+      **TV re-capture checklist (pending; TV off since 22:33, re-checked 23:32–23:35 — adb empty, ping
+      100% loss, LAN scan found no host on :5555).** Before capturing, confirm `playing:false` twice
+      5 s apart; never tap while the owner is playing. Capture set goes to
+      `device-20261107/screenshots/after-1.4.11/` (same names as the 1.4.10 baseline where possible):
+      1. Home — Continue Watching excludes 0%/1% items; poster footers show `Watched` / `N watched`.
+      2. Movies — poster footer badges; `Sort & filter` trigger; menu has `Sort` and `Show` headings.
+      3. Series — same footer badges and grouped menu.
+      4. Series detail — season chip ends with `· N watched`.
+      5. Movie detail — subtitles show `中文`/`English`; Search sits ~12 px after the Subtitles
+         heading; file card label `File on disk`.
+      6. Music — opaque album cards with artist names / initials fallback; tab-aware header count;
+         `Songs · N` (full list); `played` legend.
+      7. YouTube → All videos — `NEW` badge on <24 h items; rail focus ring inset on any screen.
+      8. Adult — `4k (4)` / `480p (2)` chips, `More tags (N)` picker; no `No metadata` on cards.
+         Do not capture explicit art (omit or redact as in `07_adult_redacted.png`).
+      9. Settings — autoplay switch; chevrons on `Change server` and `Open Android home app`.
+      10. Search — Hide/Show keyboard toggle; full-width results; `Recent searches` /
+          `Search your library` empty state; no duplicated prompt.
+      Also re-confirm `dumpsys package com.mediarr.mediarr_client | grep versionName` = 1.4.11 / 169
+      and HOME still resolves (`tv-launcher-recover.sh` if needed). Then update this task `[x]` with
+      the capture commit, write `metadata.json`, archive the folder and mark the registry ARCHIVED.

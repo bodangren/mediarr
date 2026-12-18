@@ -1,0 +1,3 @@
+Phase 5 (Search) of fix_tv_ui_review_round2_20261218.
+Search: Hide keyboard / Show keyboard toggle. Hidden: the query bar tops a full-width results pane (or Recent searches / 'Search your library' empty state); focus moves to the first result on hide and to the keyboard's first key on show. The empty right pane no longer repeats the field placeholder; recent searches moved there as large chips. SearchKeyboard accepts a focusNode for its first key.
+Tests: search_keyboard_toggle_test (width grows, focus on result, show restores keyboard), search_screen_test / search_recents_test updated for the new empty copy; full suite 678 passed, analyze clean.

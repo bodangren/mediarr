@@ -37,9 +37,12 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // Prompt + recent chip; no meaningless "All · 0 / Movies · 0 ..." chips.
-    expect(find.textContaining('Type to search'), findsOneWidget);
-    expect(find.text('Recent'), findsOneWidget);
+    // The empty right pane now owns the recents (no duplicate field prompt);
+    // no meaningless "All · 0 / Movies · 0 ..." chips.
+    expect(find.textContaining('Type to search'), findsNothing);
+    expect(find.text('Recent searches'), findsOneWidget);
+    expect(find.text('Search your library'), findsNothing,
+        reason: 'The recents replace the empty prompt.');
     expect(find.text('ALIEN'), findsOneWidget);
     expect(find.textContaining('All ·'), findsNothing);
     expect(find.textContaining('Movies ·'), findsNothing);

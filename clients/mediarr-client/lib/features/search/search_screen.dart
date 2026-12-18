@@ -30,7 +30,12 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _queryFocusNode = FocusNode(debugLabel: 'SearchScreen.query');
   final _keyboardFocusNode = FocusNode(debugLabel: 'SearchScreen.keyboard');
+  final _keyboardToggleFocus = FocusNode(debugLabel: 'SearchScreen.keyboardToggle');
   final _queryController = TextEditingController();
+  /// The on-screen keyboard takes a 400 px left column. Once the results are on
+  /// screen the viewer can collapse it so the grids use the full width, and
+  /// reopen it with Show keyboard (UI review round 2, 2026-12-18).
+  bool _keyboardVisible = true;
   Timer? _debounce;
   int _requestSeq = 0;
   String _query = '';
@@ -85,6 +90,48 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         TextSelection.collapsed(offset: _queryController.text.length);
     _onQueryChanged(term);
     unawaited(_runSearch());
+    // The recent chip unmounts the moment the query is non-empty (the pane
+    // switches to results), so the remote must not be left on a dead widget.
+    // Land on the query field; Down then walks into the results.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _queryFocusNode.context != null) {
+        _queryFocusNode.requestFocus();
+      }
+    });
+  }
+
+  /// One focus node per recent query, so Down from the query field can land on
+  /// the recent searches when the pane is empty.
+  final Map<String, FocusNode> _recentNodes = {};
+
+  FocusNode _recentNodeFor(String term) =>
+      _recentNodes.putIfAbsent(term, () => FocusNode(debugLabel: 'SearchRecent $term'));
+
+  void _showKeyboard() {
+    setState(() => _keyboardVisible = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_keyboardFocusNode.context != null) {
+        _keyboardFocusNode.requestFocus();
+      } else if (_queryFocusNode.context != null) {
+        _queryFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _hideKeyboard() {
+    setState(() => _keyboardVisible = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // The results now use the full width; put the remote on the first one.
+      for (final node in _resultNodes.values) {
+        if (node.context != null) {
+          node.requestFocus();
+          return;
+        }
+      }
+      if (_queryFocusNode.context != null) _queryFocusNode.requestFocus();
+    });
   }
 
   /// One focus node per result card, so Back from a detail screen returns the
@@ -109,8 +156,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         return;
       }
     }
-    // No results yet: hand focus to the on-screen keyboard.
-    _keyboardFocusNode.requestFocus();
+    // Empty pane: the recent searches come next, then the on-screen keyboard.
+    if (_query.trim().isEmpty) {
+      for (final term in _recent) {
+        final node = _recentNodeFor(term);
+        if (node.context != null) {
+          node.requestFocus();
+          return;
+        }
+      }
+    }
+    if (_keyboardFocusNode.context != null) {
+      _keyboardFocusNode.requestFocus();
+      return;
+    }
+    // Keyboard hidden: the toggle is the visible control.
+    if (_keyboardToggleFocus.context != null) {
+      _keyboardToggleFocus.requestFocus();
+    }
   }
 
   /// Answer the keys that would otherwise trap the remote in the text field.
@@ -141,8 +204,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _debounce?.cancel();
     _queryFocusNode.dispose();
     _keyboardFocusNode.dispose();
+    _keyboardToggleFocus.dispose();
     _queryController.dispose();
     for (final node in _resultNodes.values) {
+      node.dispose();
+    }
+    for (final node in _recentNodes.values) {
       node.dispose();
     }
     super.dispose();
@@ -272,175 +339,301 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Left: query field + the D-pad keyboard. A remote cannot
-                    // type, so the keyboard is the primary input; the field
-                    // still accepts a hardware keyboard on the TV box.
-                    SizedBox(
-                      width: 400,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                // Keyboard open: the keyboard lives in a 400 px left column and
+                // the results sit to its right. Hidden: the query bar spans the
+                // top and the results (or the recent searches) use the full
+                // width. A viewer who has found what they want should not keep
+                // half the screen as a key grid (UI review round 2, 2026-12-18).
+                child: _keyboardVisible
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // No TextField here: on the TV a focused text input
-                          // hands D-pad control to Android's system IME, which
-                          // covers the results and swallows the remote (owner
-                          // report 2026-11-17: "once I was in the search text
-                          // area, I was unable to leave"). The D-pad keyboard is
-                          // the only input; this row shows the query and stays a
-                          // focus stop, so Right still reaches the filter chips
-                          // and Down from them the results (asserted by
-                          // search_screen_test.dart).
-                          Focus(
-                            // The node must be attached here, or `_leaveQueryField`
-                            // never sees the field focused and Down/Back would not
-                            // hand the remote back to the keyboard/results.
-                            focusNode: _queryFocusNode,
-                            onKeyEvent: _handleQueryKey,
-                            child: Builder(builder: (fieldContext) {
-                              final focused = Focus.of(fieldContext).hasFocus;
-                              return Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: MediarrColors.surfaceCard,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: focused
-                                      ? MediarrColors.accentPrimary
-                                      : MediarrColors.borderSubtle,
-                                  width: focused ? 2 : 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.search,
-                                      color: MediarrColors.textSecondary),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: ValueListenableBuilder<TextEditingValue>(
-                                      valueListenable: _queryController,
-                                      builder: (context, value, _) => Text(
-                                        value.text.isEmpty
-                                            ? 'Search movies, series and episodes'
-                                            : value.text,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: value.text.isEmpty
-                                              ? MediarrColors.textMuted
-                                              : MediarrColors.textPrimary,
-                                          fontSize: 20,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                            }),
-                          ),
-                          if (_recent.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          SizedBox(
+                            width: 400,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 6),
-                                  child: Text(
-                                    'Recent',
-                                    style: TextStyle(color: MediarrColors.textMuted, fontSize: 15),
-                                  ),
+                                _queryField(),
+                                const SizedBox(height: 12),
+                                SearchKeyboard(
+                                  focusNode: _keyboardFocusNode,
+                                  onCharacter: _appendCharacter,
+                                  onBackspace: _backspace,
+                                  onClear: _clearQuery,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Wrap(
-                                    spacing: 8,
-                                    runSpacing: 6,
-                                    children: [
-                                      for (final term in _recent)
-                                        FocusableAction(
-                                          variant: FocusableActionVariant.button,
-                                          borderRadius: 16,
-                                          onSelect: () => _applyRecent(term),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                            decoration: BoxDecoration(
-                                              color: MediarrColors.surfaceCard,
-                                              borderRadius: BorderRadius.circular(16),
-                                              border: Border.all(color: MediarrColors.borderSubtle),
-                                            ),
-                                            child: Text(
-                                              term,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(color: MediarrColors.textPrimary, fontSize: 15),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: _keyboardToggle(
+                                    label: 'Hide keyboard',
+                                    icon: Icons.keyboard_hide_outlined,
+                                    focusNode: _keyboardToggleFocus,
+                                    onSelect: _hideKeyboard,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                          const SizedBox(height: 12),
-                          SearchKeyboard(
-                            onCharacter: _appendCharacter,
-                            onBackspace: _backspace,
-                            onClear: _clearQuery,
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            child: _resultsPane(
+                              visible,
+                              movieCount: movieCount,
+                              seriesCount: seriesCount,
+                              episodeCount: episodeCount,
+                            ),
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Before a query every count is zero; four chips reading
-                          // "· 0" are noise on the empty screen (UI review
-                          // 2026-12-17).
-                          if (_query.trim().isNotEmpty)
-                            Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                          Row(
                             children: [
-                              _FilterChip(
-                                label: 'All · ${_results.length}',
-                                selected: _typeFilter == 'all',
-                                onSelect: () => setState(() => _typeFilter = 'all'),
-                              ),
-                              _FilterChip(
-                                label: 'Movies · $movieCount',
-                                selected: _typeFilter == 'movie',
-                                onSelect: () => setState(() => _typeFilter = 'movie'),
-                              ),
-                              _FilterChip(
-                                label: 'Series · $seriesCount',
-                                selected: _typeFilter == 'series',
-                                onSelect: () => setState(() => _typeFilter = 'series'),
-                              ),
-                              _FilterChip(
-                                label: 'Episodes · $episodeCount',
-                                selected: _typeFilter == 'episode',
-                                onSelect: () => setState(() => _typeFilter = 'episode'),
+                              Expanded(child: _queryField()),
+                              const SizedBox(width: 12),
+                              _keyboardToggle(
+                                label: 'Show keyboard',
+                                icon: Icons.keyboard_outlined,
+                                focusNode: _keyboardToggleFocus,
+                                onSelect: _showKeyboard,
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Expanded(child: _buildResults(visible)),
+                          const SizedBox(height: 12),
+                          Expanded(
+                            child: _resultsPane(
+                              visible,
+                              movieCount: movieCount,
+                              seriesCount: seriesCount,
+                              episodeCount: episodeCount,
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
         ),
       ),
+      ),
+    );
+  }
+
+  /// The query display row (no TextField: on the TV a focused text input hands
+  /// D-pad control to Android's system IME, which covers the results and
+  /// swallows the remote — owner report 2026-11-17). The node must be attached
+  /// here, or `_leaveQueryField` never sees the field focused and Down/Back
+  /// would not hand the remote back to the keyboard/results.
+  Widget _queryField() {
+    return Focus(
+      focusNode: _queryFocusNode,
+      onKeyEvent: _handleQueryKey,
+      child: Builder(builder: (fieldContext) {
+        final focused = Focus.of(fieldContext).hasFocus;
+        return Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: MediarrColors.surfaceCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: focused
+                  ? MediarrColors.accentPrimary
+                  : MediarrColors.borderSubtle,
+              width: focused ? 2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search, color: MediarrColors.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _queryController,
+                  builder: (context, value, _) => Text(
+                    value.text.isEmpty
+                        ? 'Search movies, series and episodes'
+                        : value.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: value.text.isEmpty
+                          ? MediarrColors.textMuted
+                          : MediarrColors.textPrimary,
+                      fontSize: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _keyboardToggle({
+    required String label,
+    required IconData icon,
+    required FocusNode focusNode,
+    required VoidCallback onSelect,
+  }) {
+    return FocusableAction(
+      variant: FocusableActionVariant.button,
+      borderRadius: 8,
+      focusNode: focusNode,
+      onSelect: onSelect,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: MediarrColors.surfaceCard,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: MediarrColors.borderSubtle),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: MediarrColors.textPrimary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: MediarrColors.textPrimary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The right-hand pane: the empty state (recent searches or a prompt) when
+  /// there is no query; otherwise the type chips and the results.
+  Widget _resultsPane(
+    List<LibrarySearchItem> visible, {
+    required int movieCount,
+    required int seriesCount,
+    required int episodeCount,
+  }) {
+    final hasQuery = _query.trim().isNotEmpty;
+    if (!hasQuery && _error == null && !_loading) {
+      return _recent.isNotEmpty ? _recentSearchList() : _emptyPrompt();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Before a query every count is zero; four chips reading "· 0" are
+        // noise on the empty screen (UI review 2026-12-17).
+        if (hasQuery)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _FilterChip(
+                label: 'All · ${_results.length}',
+                selected: _typeFilter == 'all',
+                onSelect: () => setState(() => _typeFilter = 'all'),
+              ),
+              _FilterChip(
+                label: 'Movies · $movieCount',
+                selected: _typeFilter == 'movie',
+                onSelect: () => setState(() => _typeFilter = 'movie'),
+              ),
+              _FilterChip(
+                label: 'Series · $seriesCount',
+                selected: _typeFilter == 'series',
+                onSelect: () => setState(() => _typeFilter = 'series'),
+              ),
+              _FilterChip(
+                label: 'Episodes · $episodeCount',
+                selected: _typeFilter == 'episode',
+                onSelect: () => setState(() => _typeFilter = 'episode'),
+              ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        Expanded(child: _buildResults(visible)),
+      ],
+    );
+  }
+
+  /// The empty pane is no longer a second copy of the field placeholder
+  /// ("Type to search..." vs "Search movies, series and episodes"). With
+  /// recents it is the one-press way back in; otherwise it says what to do.
+  Widget _recentSearchList() {
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Recent searches',
+            style: TextStyle(
+              color: MediarrColors.textPrimary,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final term in _recent)
+                FocusableAction(
+                  variant: FocusableActionVariant.button,
+                  borderRadius: 18,
+                  focusNode: _recentNodeFor(term),
+                  onSelect: () => _applyRecent(term),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: MediarrColors.surfaceCard,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: MediarrColors.borderSubtle),
+                    ),
+                    child: Text(
+                      term,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: MediarrColors.textPrimary,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyPrompt() {
+    return const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search, size: 56, color: MediarrColors.textMuted),
+          SizedBox(height: 12),
+          Text(
+            'Search your library',
+            style: TextStyle(
+              color: MediarrColors.textPrimary,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Type a title to begin.',
+            style: TextStyle(color: MediarrColors.textMuted, fontSize: 16),
+          ),
+        ],
       ),
     );
   }
@@ -480,14 +673,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ),
             ),
           ],
-        ),
-      );
-    }
-    if (_query.trim().isEmpty) {
-      return const Center(
-        child: Text(
-          'Type to search movies, series and episodes',
-          style: TextStyle(color: MediarrColors.textMuted, fontSize: 20),
         ),
       );
     }

@@ -16,6 +16,7 @@ class SearchKeyboard extends StatelessWidget {
     required this.onBackspace,
     required this.onClear,
     this.autofocus = true,
+    this.focusNode,
   });
 
   final ValueChanged<String> onCharacter;
@@ -25,6 +26,10 @@ class SearchKeyboard extends StatelessWidget {
   /// Focus the first key so a remote lands on the keyboard, not a dead panel.
   final bool autofocus;
 
+  /// Optional node for the first key, so the Search screen can hand focus back
+  /// to the keyboard after leaving the query field or reopening the keyboard.
+  final FocusNode? focusNode;
+
   /// Letter rows. 7/7/7/5 keeps every key wide enough to read at 10 feet.
   static const List<String> letterRows = ['ABCDEFG', 'HIJKLMN', 'OPQRSTU', 'VWXYZ'];
   static const List<String> digitRows = ['12345', '67890'];
@@ -32,12 +37,13 @@ class SearchKeyboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var focusPlaced = false;
-    Widget key(String label, VoidCallback onSelect, {IconData? icon}) {
+    Widget key(String label, VoidCallback onSelect, {IconData? icon, FocusNode? focusNode}) {
       final isFirst = autofocus && !focusPlaced;
       focusPlaced = true;
       return FocusableAction(
         variant: FocusableActionVariant.button,
         autofocus: isFirst,
+        focusNode: focusNode,
         borderRadius: 8,
         onSelect: onSelect,
         focusPadding: 2,
@@ -73,7 +79,12 @@ class SearchKeyboard extends StatelessWidget {
         for (final row in letterRows)
           Row(
             mainAxisAlignment: MainAxisAlignment.start,
-            children: [for (final ch in row.split('')) key(ch, () => onCharacter(ch))],
+            // The first key owns the caller's focus node, so "hand focus back
+            // to the keyboard" actually lands on a key.
+            children: [
+              for (final ch in row.split(''))
+                key(ch, () => onCharacter(ch), focusNode: !focusPlaced ? focusNode : null),
+            ],
           ),
         for (final row in digitRows)
           Row(

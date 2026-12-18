@@ -40,7 +40,9 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('Type to search'), findsOneWidget);
+    expect(find.text('Search your library'), findsOneWidget);
+    expect(find.textContaining('Type to search'), findsNothing,
+        reason: 'The empty pane no longer repeats the field placeholder.');
 
     // Typed on the in-app keyboard: the screen has no TextField (a focused text
     // input hands the remote to Android's system IME).
@@ -114,10 +116,10 @@ void main() {
     await tester.pump();
     expect(api.lastLibrarySearchQuery, 'ALIE');
 
-    // Clear empties the query and returns to the prompt.
+    // Clear empties the query and returns to the empty-state prompt.
     await tester.tap(find.byIcon(Icons.clear));
     await tester.pump();
-    expect(find.textContaining('Type to search'), findsOneWidget);
+    expect(find.text('Search your library'), findsOneWidget);
   });
 
   testWidgets('no text field exists, and focus can still leave the keyboard',
@@ -159,7 +161,9 @@ void main() {
 
     // Walk right until focus leaves the keyboard (the keyboard keys are all
     // unlabelled FocusableActions; anything else means we left it).
-    for (var i = 0; i < 12 && (label().isEmpty || label() == 'FocusableAction'); i++) {
+    for (var i = 0; i < 12 &&
+        (label().isEmpty || label() == 'FocusableAction' || label() == 'SearchScreen.keyboard');
+        i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
     }

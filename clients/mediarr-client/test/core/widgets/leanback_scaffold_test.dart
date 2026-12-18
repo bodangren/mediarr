@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mediarr_client/core/theme/mediarr_theme.dart';
 import 'package:mediarr_client/core/widgets/leanback_scaffold.dart';
 import 'package:mediarr_client/core/router/app_router.dart';
+import 'package:mediarr_client/core/widgets/netflix_scaffold.dart';
 
 /// Rail contract (owner mockup 2026-09-24, FR-1): exactly five destinations
 /// in mockup order — Home, Movies, Series, Search, Settings. The `Mediarr`
@@ -127,6 +128,18 @@ void main() {
       await tester.pumpWidget(buildTestApp(currentPath: AppRoutes.movies));
 
       expect(find.byType(VerticalDivider), findsOneWidget);
+    });
+
+    testWidgets('rail focus ring is inset from the screen edge', (tester) async {
+      // UI review round 2 (2026-12-18): the focused rail tile's white ring
+      // started at x=0; on the TV that is physical pixels 0–3, where overscan
+      // can clip it. The rail list now carries 5 px horizontal padding.
+      setLargeViewport(tester);
+      await tester.pumpWidget(buildTestApp(currentPath: AppRoutes.home));
+
+      final firstRailTile = tester.getRect(find.byType(FocusableAction).first);
+      expect(firstRailTile.left, greaterThanOrEqualTo(4),
+          reason: 'The focused rail ring must not touch the left screen edge.');
     });
   });
 }

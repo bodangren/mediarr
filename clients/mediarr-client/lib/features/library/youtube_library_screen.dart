@@ -82,8 +82,14 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
         limit: 500,
       );
       if (!mounted) return;
+      // The list endpoint sends `publishedAt` but not the freshness fields, so
+      // mark the NEW items the header counts here (UI review round 2). The grid
+      // then badges the 7 new videos instead of only the Latest row.
+      final now = DateTime.now();
       setState(() {
-        _filtered = page.items;
+        _filtered = page.items
+            .map((video) => video.withLocalFreshness(now))
+            .toList(growable: false);
         _total = page.total;
       });
     } catch (error) {

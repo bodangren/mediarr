@@ -15,6 +15,7 @@ class YoutubeVideo {
     this.position = 0,
     this.ageLabel,
     this.isNew = false,
+    this.publishedAt,
   });
 
   final int id;
@@ -28,11 +29,46 @@ class YoutubeVideo {
   final int position;
 
   /// Relative age from `/api/youtube/latest` ("today", "2h", "yesterday", "3d", "archive").
-  /// Null on the plain library endpoint, which has no freshness contract.
+  /// Null on the plain library endpoint, which has no freshness contract; the
+  /// All videos grid derives the NEW badge from [publishedAt] via
+  /// [withLocalFreshness] (UI review round 2, 2026-12-18).
   final String? ageLabel;
 
   /// True when the episode was published inside the 24-hour NEW window.
   final bool isNew;
+
+  /// Publish instant from the list endpoint (`publishedAt`). Null for archive
+  /// imports without a date.
+  final DateTime? publishedAt;
+
+  /// Fills [ageLabel]/[isNew] for a row from the plain library endpoint.
+  ///
+  /// `/api/youtube/videos` sends `publishedAt` but not the freshness fields
+  /// (only `/api/youtube/latest` does), so the All videos grid showed the
+  /// header's "7 new" with nothing marked. Mirrors the server's
+  /// `YoutubeFreshness` contract: NEW = published inside 24 h, "today" under
+  /// 22 h else "yesterday". Older rows are left untouched (no age badge).
+  YoutubeVideo withLocalFreshness(DateTime now) {
+    final published = publishedAt;
+    if (published == null) return this;
+    final age = now.difference(published);
+    if (age.isNegative || age >= const Duration(hours: 24)) return this;
+    final label = age < const Duration(hours: 22) ? 'today' : 'yesterday';
+    return YoutubeVideo(
+      id: id,
+      videoId: videoId,
+      title: title,
+      streamUrl: streamUrl,
+      thumbUrl: thumbUrl,
+      channel: channel,
+      durationSeconds: durationSeconds,
+      isWatched: isWatched,
+      position: position,
+      ageLabel: label,
+      isNew: true,
+      publishedAt: publishedAt,
+    );
+  }
 
   String get channelName {
     final value = channel?.trim();
@@ -60,6 +96,9 @@ class YoutubeVideo {
       position: (json['position'] as num?)?.toInt() ?? 0,
       ageLabel: json['ageLabel'] as String?,
       isNew: json['isNew'] as bool? ?? false,
+      publishedAt: json['publishedAt'] is String
+          ? DateTime.tryParse(json['publishedAt'] as String)
+          : null,
     );
   }
 }

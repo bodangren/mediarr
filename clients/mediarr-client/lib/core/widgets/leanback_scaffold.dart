@@ -305,7 +305,10 @@ class _LeanbackScaffoldState extends State<LeanbackScaffold> {
                   // Music, YouTube, Adult, Search, Settings) the last item fell
                   // below the 720 px TV viewport and the rail scrolled, hiding
                   // Home and Movies whenever focus moved down.
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  // 5 px horizontal: the focused tile's white ring used to
+                  // start at x=0 (physical pixels 0–3 were white) where TV
+                  // overscan can clip it (UI review round 2, 2026-12-18).
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 5),
                   children: [
                     for (var i = 0; i < _destinations.length; i++)
                       FocusableAction(

@@ -37,6 +37,55 @@ void main() {
     expect(api.lastYoutubeQuery, 'react');
   });
 
+  testWidgets('All videos marks the NEW items the header counts', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final now = DateTime.now();
+    final fresh = YoutubeVideo(
+      id: 1,
+      videoId: 'a',
+      title: 'Fresh Episode',
+      streamUrl: '/s/1',
+      thumbUrl: '',
+      channel: 'C',
+      publishedAt: now.subtract(const Duration(hours: 1)),
+    );
+    final old = YoutubeVideo(
+      id: 2,
+      videoId: 'b',
+      title: 'Old Episode',
+      streamUrl: '/s/2',
+      thumbUrl: '',
+      channel: 'C',
+      publishedAt: now.subtract(const Duration(days: 5)),
+    );
+    final api = FakeMediarrApiClient()
+      ..youtubeVideosReturn = [fresh, old]
+      ..youtubeLatestReturn = YoutubeLatestPage(items: [fresh.withLocalFreshness(now)], newCount: 1);
+
+    await tester.pumpWidget(MaterialApp(
+      home: YoutubeLibraryScreen(api: api, onSelect: (_) {}),
+    ));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('All videos'));
+    await tester.pump();
+    await tester.pump();
+
+    // The list endpoint has no isNew/ageLabel; the grid derives them from
+    // publishedAt, matching the header count.
+    expect(find.text('Fresh Episode'), findsWidgets);
+    expect(find.textContaining('NEW · today'), findsOneWidget,
+        reason: 'The fresh item carries the NEW badge in the All videos grid.');
+    expect(find.textContaining('NEW · 5d'), findsNothing);
+    expect(find.textContaining('1 new'), findsOneWidget,
+        reason: 'The header count and the grid badge agree.');
+  });
+
   testWidgets('cards show watched and resume state', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;

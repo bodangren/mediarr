@@ -80,6 +80,7 @@ void main() {
     List<PlaybackQueueItem> queue = const [],
     bool autoplayEnabled = true,
     String mediaType = 'episode',
+    int maxOpenRetries = defaultMaxOpenRetries,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -97,6 +98,7 @@ void main() {
                 ref.read(apiClientProvider.notifier),
                 player: player,
                 subtitleRenderer: FakeSubtitleRenderer(),
+                maxOpenRetries: maxOpenRetries,
               )),
         ],
         child: MaterialApp(
@@ -504,9 +506,91 @@ void main() {
     });
   });
 
+  group('FR-4 Back steps back', () {
+    testWidgets('with the HUD hidden, Back leaves playback in one press',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      await hideHud(tester);
+      expect(find.text('How I Met Your Mother S01E01'), findsNothing);
+
+      await _press(tester, LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.byType(PlaybackScreen),
+        findsNothing,
+        reason: 'With no HUD, Back is the exit: one press leaves and saves the place.',
+      );
+      expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('system Back with the HUD hidden leaves playback', (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      await hideHud(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(PlaybackScreen), findsNothing);
+      expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('Back hides a visible HUD, then the next Back leaves',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      expect(find.text('How I Met Your Mother S01E01'), findsOneWidget);
+
+      await _press(tester, LogicalKeyboardKey.escape);
+      expect(find.text('How I Met Your Mother S01E01'), findsNothing);
+      expect(find.byType(PlaybackScreen), findsOneWidget);
+
+      await _press(tester, LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PlaybackScreen), findsNothing);
+      expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('system Back hides a visible HUD, then the next one leaves',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      expect(find.text('How I Met Your Mother S01E01'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('How I Met Your Mother S01E01'), findsNothing);
+      expect(find.byType(PlaybackScreen), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PlaybackScreen), findsNothing);
+      expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('the Stop control is in the transport row and exits',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      // The top bar no longer carries the Back arrow or a Stop pill; Stop sits in the
+      // transport row after the closed-caption button, reachable with the D-pad.
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.text('Stop'), findsOneWidget);
+      final stopFinder = find.text('Stop');
+      await tester.ensureVisible(stopFinder);
+      await tester.tap(stopFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PlaybackScreen), findsNothing);
+      expect(find.text('Library home'), findsOneWidget);
+    });
+  });
+
   group('FR-4 error screen', () {
     testWidgets('Back leaves the error screen', (tester) async {
-      await pumpPlayback(tester, mediaType: 'movie');
+      // No retry budget: the first error is final and the error screen appears immediately.
+      await pumpPlayback(tester, mediaType: 'movie', maxOpenRetries: 0);
       player.emitError('decoder failure');
       await tester.pump();
       await tester.pump();

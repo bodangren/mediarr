@@ -383,7 +383,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         : null;
   }
 
-  void _playHero(_HeroItem? item) {
+  Future<void> _playHero(_HeroItem? item) async {
     if (item == null) return;
     if (item is _HeroFromContinueWatching) {
       _resumeContinueWatching(context, ref, item.item);
@@ -401,13 +401,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (type != 'movie' && type != 'episode') return;
     final client = ref.read(apiClientProvider.notifier);
     final streamUrl = client.getStreamUrl(lib.id, type);
+    // An episode started from Home gets the same next-episode queue as one started from Series
+    // detail or Continue Watching (2026-12-19); before this it ended with no Up Next.
+    final queue = type == 'episode'
+        ? await _episodeQueue(client, lib.seriesId, lib.id)
+        : const <PlaybackQueueItem>[];
+    if (!mounted || !context.mounted) return;
     openFullscreenPlayback(
       context,
       streamUrl: streamUrl,
       title: lib.title,
       mediaId: lib.id,
       mediaType: type,
+      queue: queue,
     );
+  }
+
+  /// The queue that follows [episodeId] in [seriesId], or empty when the series cannot be fetched.
+  ///
+  /// Kept best-effort: a failed detail fetch must never block starting the episode itself; it only
+  /// loses the Up Next / skip-next queue for that playback.
+  Future<List<PlaybackQueueItem>> _episodeQueue(
+    MediarrApiClient client,
+    int? seriesId,
+    int episodeId,
+  ) async {
+    if (seriesId == null) return const [];
+    try {
+      final series = await client.getSeriesDetail(seriesId);
+      if (series == null) return const [];
+      return buildEpisodeQueue(series, episodeId: episodeId);
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// Opens the detail screen for the featured item.
@@ -506,6 +532,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     } else if (lib.type == 'episode') {
       final type = lib.type.toLowerCase();
       final streamUrl = client.getStreamUrl(lib.id, type);
+      // The episode feed carries the series id, so an episode started from Home (New in Episodes
+      // or the hero) gets the same next-episode queue as Series detail / Continue Watching
+      // (2026-12-19).
+      final queue = await _episodeQueue(client, lib.seriesId, lib.id);
+      if (!mounted || !context.mounted) return;
       navigator.push(
         MaterialPageRoute(
           builder: (_) => PlaybackScreen(
@@ -513,6 +544,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             mediaId: lib.id,
             mediaType: type,
             title: lib.title,
+            queue: queue,
           ),
         ),
       );

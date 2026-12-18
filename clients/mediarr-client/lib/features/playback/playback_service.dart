@@ -94,6 +94,7 @@ class PlaybackState {
     Duration? subtitleDelay,
     String? subtitleDelayToast,
     String? seekToast,
+    bool clearSeekToast = false,
     bool clearSubtitleDelayToast = false,
     bool? overlayVisible,
   }) {
@@ -117,6 +118,9 @@ class PlaybackState {
       subtitleDelay: subtitleDelay ?? this.subtitleDelay,
       subtitleDelayToast:
           clearSubtitleDelayToast ? null : (subtitleDelayToast ?? this.subtitleDelayToast),
+      // seekToast was missing from copyWith, so the hidden-seek feedback was always null
+      // (fixed 2026-12-19: the toast is the only confirmation when the HUD is hidden).
+      seekToast: clearSeekToast ? null : (seekToast ?? this.seekToast),
       overlayVisible: overlayVisible ?? this.overlayVisible,
     );
   }
@@ -154,6 +158,15 @@ bool shouldSkipProgressReport({
   if (target == null || target <= const Duration(seconds: 30)) return false;
   if (sincePlayStart >= const Duration(seconds: 120)) return false;
   return position + const Duration(seconds: 15) < target;
+}
+
+/// `m:ss` / `h:mm:ss` for the hidden-seek toast, matching the HUD clock.
+String formatPlaybackClock(Duration d) {
+  final hours = d.inHours;
+  final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+  final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+  if (hours > 0) return '$hours:$minutes:$seconds';
+  return '$minutes:$seconds';
 }
 
 /// Retry rule for a resume seek that lost the race with stream loading.
@@ -393,6 +406,7 @@ class PlaybackService extends StateNotifier<PlaybackState> {
       clearSelectedSubtitleIndex: true,
       subtitleDelay: Duration.zero,
       clearSubtitleDelayToast: true,
+      clearSeekToast: true,
     );
 
     try {
@@ -666,11 +680,14 @@ class PlaybackService extends StateNotifier<PlaybackState> {
   /// the press moved. Repeated presses are accelerated by the caller (see PlaybackScreen).
   Future<void> seekWithFeedback(Duration offset) async {
     await seekRelative(offset);
-    final label = offset.inSeconds >= 0 ? '+${offset.inSeconds}s' : '${offset.inSeconds}s';
+    final delta = offset.inSeconds >= 0 ? '+${offset.inSeconds}s' : '${offset.inSeconds}s';
+    // Show where the seek landed, not just how far it moved (2026-12-19): with the HUD hidden the
+    // toast is the only feedback, and "+30s" alone left the viewer guessing the new position.
+    final label = '$delta · ${formatPlaybackClock(state.position)}';
     state = state.copyWith(seekToast: label);
     _seekToastTimer?.cancel();
     _seekToastTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) state = state.copyWith(seekToast: null);
+      if (mounted) state = state.copyWith(clearSeekToast: true);
     });
   }
 
@@ -795,9 +812,14 @@ class PlaybackService extends StateNotifier<PlaybackState> {
     });
 
     _player.errors.listen((error) {
+      // An open failure is auto-retried before the viewer is shown an error (2026-12-19): keep the
+      // buffering overlay up while retries remain and enter the error state only when the budget
+      // is spent. Setting status=error on every attempt made the error screen and the buffering
+      // overlay alternate while the retries ran in the background.
+      final willRetry = _openRetries < maxOpenRetries && _lastPlayRequest != null;
       state = state.copyWith(
-        status: PlaybackStatus.error,
-        error: error,
+        status: willRetry ? PlaybackStatus.buffering : PlaybackStatus.error,
+        error: willRetry ? null : error,
       );
       _reportFailure('player error: $error', StackTrace.current, {
         'stage': 'player',
@@ -811,7 +833,7 @@ class PlaybackService extends StateNotifier<PlaybackState> {
         _softwareDecodeFallback = true;
         unawaited(_player.setHardwareDecoding(false));
       }
-      _scheduleOpenRetry();
+      if (willRetry) _scheduleOpenRetry();
     });
 
     _player.tracks.listen(_onTracks);

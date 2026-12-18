@@ -98,4 +98,27 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
     expect(find.byIcon(Icons.stop_circle_outlined), findsOneWidget);
   });
+
+  testWidgets('buffering with the HUD hidden names Back as the exit',
+      (tester) async {
+    await pumpScreen(tester);
+    await tester.runAsync(() async {
+      player.emitStatus(MediaPlayerStatus.playing);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Some Movie'), findsNothing, reason: 'HUD auto-hid while playing');
+
+    await tester.runAsync(() async {
+      player.emitStatus(MediaPlayerStatus.buffering);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pump();
+
+    expect(find.text('Buffering…'), findsOneWidget);
+    expect(find.textContaining('press Back to exit'), findsOneWidget,
+        reason: 'With the HUD hidden, Back is the exit the viewer can use.');
+    expect(find.textContaining('press Stop'), findsNothing,
+        reason: 'The hidden HUD has no Stop on screen to press.');
+  });
 }

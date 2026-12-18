@@ -351,6 +351,26 @@ void main() {
       // 1 initial open + at most maxOpenRetries retries.
       expect(player.openCalls.length, lessThanOrEqualTo(2));
     });
+
+    test('an open failure stays buffering while a retry remains and only errors when the budget is spent', () async {
+      await service.play(
+        streamUrl: 'http://example.com/gone.mkv',
+        title: 'Episode',
+        mediaId: 5,
+        mediaType: 'episode',
+      );
+      player.emitError('Failed to open');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(service.state.status, PlaybackStatus.buffering,
+          reason: 'The error screen must not flash while an automatic retry is pending.');
+      expect(service.state.error, isNull);
+
+      await Future<void>.delayed(const Duration(milliseconds: 60)); // the single retry fires
+      player.emitError('Failed to open');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(service.state.status, PlaybackStatus.error);
+      expect(service.state.error, contains('Failed to open'));
+    });
   });
 
   group('PlaybackService — default track selection (FR-6)', () {
@@ -786,6 +806,32 @@ void main() {
       expect(subtitleNudgeSteps, contains(const Duration(milliseconds: 500)));
       expect(subtitleNudgeSteps, contains(const Duration(milliseconds: 1000)));
       expect(subtitleNudgeSteps, contains(const Duration(milliseconds: 5000)));
+    });
+  });
+
+  group('PlaybackService — hidden seek feedback (2026-12-19)', () {
+    test('the toast carries the resulting position, not just the delta', () async {
+      final player = FakeMediaPlayer();
+      final service = PlaybackService(
+        MediarrApiClient(),
+        player: player,
+        subtitleRenderer: FakeSubtitleRenderer(),
+      );
+      addTearDown(() async {
+        await service.stop();
+        await player.dispose();
+      });
+
+      await service.play(
+        streamUrl: 'http://example.com/movie.mp4',
+        title: 'Movie',
+        mediaId: 7,
+        mediaType: 'movie',
+      );
+      await service.seekWithFeedback(const Duration(seconds: 30));
+
+      expect(service.state.seekToast, '+30s · 00:30');
+      expect(formatPlaybackClock(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
     });
   });
 }

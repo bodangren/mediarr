@@ -90,45 +90,18 @@ void main() {
     expect(find.byType(PlaybackScreen), findsOneWidget, reason: 'Back must not end playback');
   });
 
-  testWidgets('system Back (route pop) toggles the HUD instead of ending playback', (tester) async {
+  testWidgets('system Back with the HUD visible hides it (step back)', (tester) async {
     await pumpScreen(tester);
     player.emitStatus(MediaPlayerStatus.playing);
-    await tester.pump(const Duration(seconds: 6));
-    expect(find.text('Some Movie'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Some Movie'), findsOneWidget, reason: 'HUD starts visible');
 
-    // Android delivers Back as a route pop, which PopScope intercepts.
+    // Android delivers Back as a route pop, which PopScope intercepts; with the HUD up it is the
+    // layer that closes. (The exit step has a route below it in the focus-trap tests.)
     await tester.binding.handlePopRoute();
     await tester.pump();
 
-    expect(find.text('Some Movie'), findsOneWidget, reason: 'Back reveals the HUD');
-    expect(find.byType(PlaybackScreen), findsOneWidget, reason: 'Back must not end playback');
-  });
-
-  testWidgets('two system Backs show then hide the HUD without leaving playback', (tester) async {
-    await pumpScreen(tester);
-    player.emitStatus(MediaPlayerStatus.playing);
-    await tester.pump(const Duration(seconds: 6));
-    expect(find.text('Some Movie'), findsNothing);
-
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.text('Some Movie'), findsOneWidget);
-
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    expect(find.text('Some Movie'), findsNothing, reason: 'second Back hides the HUD');
-    expect(find.byType(PlaybackScreen), findsOneWidget);
-  });
-
-  testWidgets('Back with the HUD hidden shows it and does not exit', (tester) async {
-    await pumpScreen(tester);
-    player.emitStatus(MediaPlayerStatus.playing);
-    await tester.pump(const Duration(seconds: 6));
-    expect(find.text('Some Movie'), findsNothing);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(find.text('Some Movie'), findsOneWidget, reason: 'Back reveals the HUD');
+    expect(find.text('Some Movie'), findsNothing, reason: 'Back hides the visible HUD');
     expect(find.byType(PlaybackScreen), findsOneWidget);
   });
 }

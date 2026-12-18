@@ -46,7 +46,7 @@ class PlaybackQueueItem {
 /// The order is the remaining episodes of the current season by episode
 /// number, then every following season in order, so a queue crosses a season
 /// boundary the way a viewer expects. Specials (season 0) sort before the
-/// regular seasons.
+/// regular seasons. Episodes without a playable file are skipped.
 ///
 /// Returns an empty list when [episodeId] is not part of [series], which is
 /// what disables autoplay for that playback.
@@ -70,6 +70,10 @@ List<PlaybackQueueItem> buildEpisodeQueue(Series series, {required int episodeId
 
   return ordered
       .skip(startIndex + 1)
+      // Only playable episodes: a series' metadata can run ahead of the files on disk (The Expanse
+      // S05/S06 have 0 files). Offering the next metadata-only episode made Up Next / skip-next /
+      // Next Episode auto-open a stream that cannot play (2026-12-19).
+      .where((entry) => entry.episode.effectiveHasFile)
       .map(
         (entry) => PlaybackQueueItem(
           mediaId: entry.episode.id,

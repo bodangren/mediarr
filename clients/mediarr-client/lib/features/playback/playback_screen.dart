@@ -163,8 +163,8 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   /// Suppresses Back-driven overlay toggles for one frame after a
   /// deliberate Stop so a Navigator.pop doesn't double-fire.
   bool _exitInProgress = false;
-  /// Set only by _exitPlayback: PopScope blocks system Back so it can toggle the HUD instead of
-  /// ending playback (owner report 2026-11-08).
+  /// Set only by _exitPlayback: PopScope blocks system Back so it can implement the step-back
+  /// contract (hide a visible HUD; leave playback when the HUD is hidden) — 2026-12-19.
   bool _allowPop = false;
   // Remote seeking acceleration: repeated Left/Right presses within 1.5 s grow the jump
   // (10 s -> 30 s -> 60 s -> 5 min). Owners asked for a way to seek far without the HUD.
@@ -851,13 +851,15 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     }
     if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
       if (_exitInProgress) return false;
-      // Kodi style: Back toggles the overlay and is always consumed, so it can never pop the route.
-      // Owner report 2026-11-08: Back ended the video instead of closing the HUD; the Stop button is
-      // the deliberate exit affordance.
-      if (playbackState.overlayVisible) {
+      // Step back (2026-12-19): the HUD is a layer over the video, so Back hides it; with no HUD,
+      // Back leaves playback (stop + save position). The old toggle could *show* the HUD on a Back
+      // press and never exited; Stop in the transport row and MEDIA_STOP stay as explicit exits.
+      // Read live state: the closure's captured state can lag one frame behind the first Back.
+      final liveVisible = ref.read(playbackServiceProvider).overlayVisible;
+      if (liveVisible) {
         service.hideOverlay();
       } else {
-        service.showOverlay();
+        _exitPlayback();
       }
       return true;
     }
@@ -975,7 +977,10 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
         if (state.overlayVisible) {
           live.hideOverlay();
         } else {
-          live.showOverlay();
+          // Step back: with the HUD hidden there is no layer left to dismiss, so Back leaves
+          // playback and saves the position (2026-12-19). Stop in the transport row and
+          // MEDIA_STOP remain explicit exits.
+          _exitPlayback();
         }
       },
       child: Scaffold(
@@ -1010,11 +1015,11 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
 
             if (playbackState.status == PlaybackStatus.loading ||
                 playbackState.status == PlaybackStatus.buffering)
-              const Center(
+              Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
+                    const SizedBox(
                       width: 40,
                       height: 40,
                       child: CircularProgressIndicator(
@@ -1022,16 +1027,19 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                         strokeWidth: 4,
                       ),
                     ),
-                    SizedBox(height: 12),
-                    Text(
+                    const SizedBox(height: 12),
+                    const Text(
                       'Buffering…',
                       style: TextStyle(color: Colors.white, fontSize: 20),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
-                      // There is always a way out: Back only toggles the HUD.
-                      'If this takes long, press Stop to exit',
-                      style: TextStyle(color: Colors.white54, fontSize: 15),
+                      // Name the exit that is actually on screen: with the HUD up Stop is in the
+                      // transport row; with it hidden Back leaves playback (2026-12-19).
+                      playbackState.overlayVisible
+                          ? 'If this takes long, press Stop to exit'
+                          : 'If this takes long, press Back to exit',
+                      style: const TextStyle(color: Colors.white54, fontSize: 15),
                     ),
                   ],
                 ),
@@ -1054,7 +1062,6 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                 service: service,
                 title: playbackState.mediaTitle ?? _resolvedTitle,
                 onStop: _exitPlayback,
-                onBack: _exitPlayback,
                 onShowSubtitlePicker: _openSubtitlePicker,
                 // FR-3: a real skip-next when the queue has an item.
                 nextEpisode:
@@ -1417,7 +1424,6 @@ class _TransportOverlay extends StatefulWidget {
     required this.service,
     required this.title,
     required this.onStop,
-    required this.onBack,
     required this.onShowSubtitlePicker,
     this.nextEpisode,
   });
@@ -1426,7 +1432,6 @@ class _TransportOverlay extends StatefulWidget {
   final PlaybackService service;
   final String title;
   final VoidCallback onStop;
-  final VoidCallback onBack;
 
   /// Opens the subtitle picker, which the parent renders inside the playback
   /// Stack so the flow keeps one focus owner and one key handler (FR-4).
@@ -1444,7 +1449,6 @@ class _TransportOverlayState extends State<_TransportOverlay> {
   PlaybackService get service => widget.service;
   String get title => widget.title;
   VoidCallback get onStop => widget.onStop;
-  VoidCallback get onBack => widget.onBack;
   VoidCallback? get nextEpisode => widget.nextEpisode;
 
   @override
@@ -1493,12 +1497,6 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    _IconActionButton(
-                      icon: Icons.arrow_back,
-                      tooltip: 'Back',
-                      onPressed: onBack,
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         title,
@@ -1511,7 +1509,7 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                       ),
                     ),
                     // Owner request 2026-11-19: the wall clock rides the player
-                    // overlay, in the same top-right cluster as Sync and Stop.
+                    // overlay, in the same top-right cluster as Sync.
                     // It is information, not a D-pad stop (IgnorePointer), and
                     // it disappears with the HUD like everything else.
                     const Padding(
@@ -1533,32 +1531,6 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                       open: _syncOpen,
                       delay: state.subtitleDelay,
                       onPressed: () => setState(() => _syncOpen = !_syncOpen),
-                    ),
-                    const SizedBox(width: 8),
-                    // Stop is the deliberate exit (Back only toggles the HUD), so
-                    // it carries a visible label instead of a bare square icon
-                    // (UI review 2026-12-17).
-                    FocusableAction(
-                      variant: FocusableActionVariant.button,
-                      borderRadius: 8,
-                      onSelect: onStop,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white24),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.stop_circle_outlined, size: 22, color: Colors.white),
-                            SizedBox(width: 8),
-                            Text('Stop',
-                                style: TextStyle(color: Colors.white, fontSize: 18)),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -1606,7 +1578,21 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _SeekBar(state: state, service: service),
+                    // The seek bar is a real remote stop (2026-12-19): the wrapper owns D-pad
+                    // Left/Right (±10 s) and Select (play/pause); the Slider inside stays
+                    // pointer-draggable. Up/Down leave the bar for the top bar / transport row.
+                    FocusableAction(
+                      debugLabel: 'PlaybackScreen.seekBar',
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      focusPadding: 6,
+                      onSelect: service.togglePlayPause,
+                      onArrowLeft: () =>
+                          service.seekRelative(const Duration(seconds: -10)),
+                      onArrowRight: () =>
+                          service.seekRelative(const Duration(seconds: 10)),
+                      child: _SeekBar(state: state, service: service),
+                    ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1699,6 +1685,31 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                               ? 'Subtitles off'
                               : 'Subtitles on',
                           onPressed: widget.onShowSubtitlePicker,
+                        ),
+                        const SizedBox(width: 28),
+                        // The one deliberate exit: Back steps back (hide HUD, then leave), so
+                        // Stop is the visible on-screen exit in the primary row (2026-12-19).
+                        FocusableAction(
+                          variant: FocusableActionVariant.button,
+                          borderRadius: 8,
+                          onSelect: onStop,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white12,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.stop_circle_outlined, size: 22, color: Colors.white),
+                                SizedBox(width: 8),
+                                Text('Stop',
+                                    style: TextStyle(color: Colors.white, fontSize: 18)),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -1943,9 +1954,10 @@ class _SeekBar extends StatelessWidget {
         inactiveTrackColor: Colors.white24,
         thumbColor: MediarrColors.accentPrimary,
       ),
-      // FR-8: the bar is pointer-only. Flutter's Slider consumes all four
-      // arrows for value adjustment, which traps D-pad focus here; seeking
-      // with the remote is the hidden-overlay Left/Right path.
+      // The Slider stays out of focus traversal: Flutter's Slider consumes all
+      // four arrows and traps D-pad focus here. The FocusableAction wrapper in
+      // the overlay owns the remote (Left/Right ±10 s, Select play/pause); the
+      // Slider remains draggable with a pointer.
       child: ExcludeFocus(
         child: Slider(
           value: state.progress.clamp(0.0, 1.0),

@@ -33,9 +33,11 @@ void main() {
     });
 
     expect(item.type, 'episode');
+    expect(item.seriesId, 7, reason: 'Home needs the series id to build the next-episode queue');
     expect(item.seriesTitle, 'Shrinking');
     expect(item.seasonNumber, 1);
     expect(item.episodeNumber, 2);
+    expect(item.toJson()['seriesId'], 7);
     expect(item.toJson()['seriesTitle'], 'Shrinking');
   });
 }

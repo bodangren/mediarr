@@ -56,6 +56,10 @@ void main() {
     List<PlaybackQueueItem> queue = const [],
     bool autoplayEnabled = true,
   }) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -184,6 +188,65 @@ void main() {
       );
 
       expect(buildEpisodeQueue(series, episodeId: 999), isEmpty);
+    });
+
+    test('skips episodes whose files are missing and continues to the next playable one', () {
+      final series = Series(
+        id: 1,
+        title: 'Breaking Bad',
+        seasons: [
+          Season(
+            id: 10,
+            seasonNumber: 1,
+            episodes: [
+              Episode(id: 101, seasonNumber: 1, episodeNumber: 1, hasFile: true),
+              Episode(id: 102, seasonNumber: 1, episodeNumber: 2),
+              Episode(id: 103, seasonNumber: 1, episodeNumber: 3, hasFile: true),
+            ],
+          ),
+        ],
+      );
+
+      expect(
+        buildEpisodeQueue(series, episodeId: 101).map((item) => item.mediaId).toList(),
+        [103],
+        reason: 'A metadata-only episode must never be offered as the next one.',
+      );
+    });
+
+    test('is empty when every later episode is missing (The Expanse S04E10 -> S05/S06)', () {
+      final series = Series(
+        id: 56,
+        title: 'The Expanse',
+        seasons: [
+          Season(
+            id: 40,
+            seasonNumber: 4,
+            episodes: [
+              Episode(id: 409, seasonNumber: 4, episodeNumber: 9, hasFile: true),
+              Episode(id: 410, seasonNumber: 4, episodeNumber: 10, hasFile: true),
+            ],
+          ),
+          Season(
+            id: 50,
+            seasonNumber: 5,
+            episodes: [
+              Episode(id: 501, seasonNumber: 5, episodeNumber: 1),
+              Episode(id: 502, seasonNumber: 5, episodeNumber: 2),
+            ],
+          ),
+        ],
+      );
+
+      expect(
+        buildEpisodeQueue(series, episodeId: 410),
+        isEmpty,
+        reason: 'After the last playable episode Up Next must stop instead of opening a 404.',
+      );
+      expect(
+        buildEpisodeQueue(series, episodeId: 409).map((item) => item.mediaId).toList(),
+        [410],
+      );
     });
   });
 

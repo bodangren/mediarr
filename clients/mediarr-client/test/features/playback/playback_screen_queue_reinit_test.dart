@@ -24,6 +24,10 @@ void main() {
     var queue = <PlaybackQueueItem>[
       const PlaybackQueueItem(mediaId: 1, title: 'S01E01', seasonNumber: 1, episodeNumber: 1),
     ];
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
       ProviderScope(

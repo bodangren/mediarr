@@ -62,6 +62,10 @@ void main() {
     WidgetTester tester, {
     List<PlaybackQueueItem> queue = const [],
   }) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -194,6 +198,48 @@ void main() {
         findsOneWidget,
         reason: 'Select on Play/Pause must not exit playback.',
       );
+    });
+
+    testWidgets('Up reaches the seek bar; Left/Right scrub it without moving focus',
+        (tester) async {
+      await pumpScreen(tester);
+      await pressOnce(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusLabel(), 'PlaybackScreen.seekBar',
+          reason: 'Up from Play/Pause must reach the seek bar.');
+
+      final seeksBefore = player.seekCalls.length;
+      await pressOnce(tester, LogicalKeyboardKey.arrowLeft);
+      await pressOnce(tester, LogicalKeyboardKey.arrowRight);
+
+      expect(focusLabel(), 'PlaybackScreen.seekBar',
+          reason: 'Left/Right scrub the focused bar instead of leaving it.');
+      expect(player.seekCalls.length, seeksBefore + 2,
+          reason: 'Each scrub press must seek the stream.');
+
+      await pressOnce(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedText(), contains('Sync'),
+          reason: 'Up from the seek bar reaches the top bar.');
+
+      await pressOnce(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusLabel(), 'PlaybackScreen.seekBar',
+          reason: 'Down from the top bar returns to the seek bar.');
+    });
+
+    testWidgets('Stop is in the transport row and no Back arrow sits in the HUD',
+        (tester) async {
+      await pumpScreen(tester);
+      expect(find.byIcon(Icons.arrow_back), findsNothing,
+          reason: 'Step-back Back replaces the old exit-shaped Back arrow.');
+
+      await pressOnce(tester, LogicalKeyboardKey.arrowUp); // seek bar
+      await pressOnce(tester, LogicalKeyboardKey.arrowDown); // transport row
+      var reachedStop = false;
+      for (var i = 0; i < 8 && !reachedStop; i++) {
+        await pressOnce(tester, LogicalKeyboardKey.arrowRight);
+        reachedStop = focusedText().contains('Stop');
+      }
+      expect(reachedStop, isTrue,
+          reason: 'Stop must be reachable with Right from the transport row; now on ${focusLabel()} "${focusedText()}".');
     });
   });
 

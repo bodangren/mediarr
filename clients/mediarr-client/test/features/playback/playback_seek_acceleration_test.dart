@@ -59,7 +59,13 @@ void main() {
 
     expect(player.seekCalls.first, const Duration(seconds: 10));
     expect(player.seekCalls.last, const Duration(seconds: 40));
-    // A toast label is published for the HUD-less seek (visual check on device).
     expect(player.seekCalls.length, 2);
+    // The hidden-HUD toast is the only feedback: it must show where the seek landed, not just the
+    // step. (2026-12-19: seekToast was silently dropped by PlaybackState.copyWith before this.)
+    expect(
+      find.textContaining('+30s · 00:40'),
+      findsOneWidget,
+      reason: 'The hidden seek toast must include the resulting position.',
+    );
   });
 }

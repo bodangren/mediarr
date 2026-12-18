@@ -14,6 +14,7 @@ class LibraryItem {
     this.added,
     this.overview,
     this.subtitleAvailability,
+    this.seriesId,
     this.seriesTitle,
     this.seasonNumber,
     this.episodeNumber,
@@ -38,6 +39,9 @@ class LibraryItem {
   final SubtitleAvailability? subtitleAvailability;
 
   /// Episode-only context from the `type=episode` library feed (owner home rows 2026-12-05).
+  /// The feed already sends the series id; playback needs it to build the next-episode queue
+  /// when an episode is started straight from Home (2026-12-19).
+  final int? seriesId;
   final String? seriesTitle;
   final int? seasonNumber;
   final int? episodeNumber;
@@ -57,6 +61,7 @@ class LibraryItem {
       subtitleAvailability: json['subtitleAvailability'] == null
           ? null
           : SubtitleAvailability.fromJson(json['subtitleAvailability']),
+      seriesId: (json['seriesId'] as num?)?.toInt(),
       seriesTitle: json['seriesTitle'] as String?,
       seasonNumber: (json['seasonNumber'] as num?)?.toInt(),
       episodeNumber: (json['episodeNumber'] as num?)?.toInt(),
@@ -76,6 +81,7 @@ class LibraryItem {
       'added': added?.toIso8601String(),
       'overview': overview,
       'subtitleAvailability': subtitleAvailability?.toJson(),
+      if (seriesId != null) 'seriesId': seriesId,
       if (seriesTitle != null) 'seriesTitle': seriesTitle,
       if (seasonNumber != null) 'seasonNumber': seasonNumber,
       if (episodeNumber != null) 'episodeNumber': episodeNumber,

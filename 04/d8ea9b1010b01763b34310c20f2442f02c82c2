@@ -1,0 +1,3 @@
+Phase 2 (Music) of fix_tv_ui_review_round2_20261218.
+Album tiles now sit on an opaque card (the purple caption was the focus glow showing through a transparent caption), show the artist (mapped from the already-loaded artists; the three Unknown Album tiles are Iron Maiden/Megadeth/Metallica), and use an initials gradient cover instead of the grey disc. Header count follows the tab; Songs load limit 500 (all 464); list label 'Songs · 464' instead of '200 of 464'; 'played' legend; artist/cover palette hashed over the full name.
+Tests: music_round2_test (header per tab, artist/covers/opaque tile, limit 500 + label + legend); all music tests pass; full suite 678 passed, analyze clean.

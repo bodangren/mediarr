@@ -1580,7 +1580,7 @@ export async function createServiceContainer(
           console.log(
             `Adult library scan: scanned ${summary.scanned}, created ${summary.created}, `
             + `updated ${summary.updated}, needsReview ${summary.needsReview}, `
-            + `notSeen ${summary.notSeen}`,
+            + `notSeen ${summary.notSeen}, retired ${summary.retired}`,
           );
         } catch (error) {
           console.error('Adult library scan failed:', error);

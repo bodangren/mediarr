@@ -17,6 +17,7 @@ const summary: AdultImportSummary = {
   needsReview: 1,
   unreadableDirectories: [],
   notSeen: 0,
+  retired: 0,
   scan: { scanned: 12, entries: [], unreadableDirectories: [] } as unknown as AdultImportSummary['scan'],
 };
 

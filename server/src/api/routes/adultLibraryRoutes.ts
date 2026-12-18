@@ -766,6 +766,7 @@ export function registerAdultLibraryRoutes(app: FastifyInstance, deps: ApiDepend
       needsReview: summary.needsReview,
       unreadableDirectories: summary.unreadableDirectories,
       notSeen: summary.notSeen,
+      retired: summary.retired,
     });
   });
 }

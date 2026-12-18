@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { importAdultLibrary, type AdultImportSummary } from './AdultLibraryService';
 import { adultSeriesKey, adultTags, topFolderOf } from './AdultSeriesTags';
@@ -11,8 +11,9 @@ import { adultSeriesKey, adultTags, topFolderOf } from './AdultSeriesTags';
  * pressed the button in the SPA. Automation must not call the REST API, so the import belongs on the
  * scheduler like every other library refresh (daily at 05:05).
  *
- * Additive by contract: the importer never renames, moves or deletes files; `notSeen` is reported,
- * not acted on.
+ * The importer never renames, moves or deletes files. Rows not seen in a complete root scan are
+ * retired by `importAdultLibrary` (not-seen rows inside the root; unreadable directories and
+ * out-of-root rows are kept) so a renamed file cannot leave a dead card whose stream 404s.
  */
 
 export interface RunAdultLibraryImportOptions {
@@ -33,6 +34,10 @@ export function createAdultLibraryDatabase(drizzle: any, options: { rootFolder?:
       findMany: () => drizzle
         .select({ id: schema.adultItems.id, path: schema.adultItems.path })
         .from(schema.adultItems),
+      deleteMany: async ({ ids }: { ids: number[] }) => {
+        if (ids.length === 0) return;
+        await drizzle.delete(schema.adultItems).where(inArray(schema.adultItems.id, ids));
+      },
       upsert: async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
         // Series key and tags are derived here, at scan time, so the TV/SPA can group and
         // filter without parsing filenames on the client.

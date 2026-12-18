@@ -1,0 +1,6 @@
+Phase 1 (Home/posters/menus/series chip) of fix_tv_ui_review_round2_20261218.
+- Home: Continue Watching + hero filter effectively-unstarted entries (isResumeWorthy: position >= 30 s and progress >= 1%).
+- PosterCard: subtitle pill + watched marker moved from the artwork into a fixed-height footer status line; series shows 'N watched', movie 'Watched'; no more overlay on poster titles.
+- TvContextAction.heading + Movies/Series Sort & filter grouped under 'Sort'/'Show'; trigger renamed (Movies: 'Sort & filter' wide / 'Sort' narrow).
+- Series season chip: watched count spelled 'N watched' (only the selection tick remains).
+Tests: new home_continue_watching_threshold_test (predicate + Home row/hero), poster_card_test footer group, series_screen_test headings, series_detail watched text; full client suite 678 passed and flutter analyze clean at E=2996b50e.

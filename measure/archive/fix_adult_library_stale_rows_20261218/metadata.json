@@ -1,0 +1,12 @@
+{
+  "track": "fix_adult_library_stale_rows_20261218",
+  "title": "Adult library rows whose files disappeared (stale scan rows)",
+  "phases": 2,
+  "actual_tasks": 4,
+  "completed_tasks": 4,
+  "checkpoints": ["42014cf5", "68a57751"],
+  "commits": ["42014cf5", "0e0be2e2", "68a57751"],
+  "evidence": "device-20261107/adult-stale-row-20261218.md",
+  "server_deploy": "mediarr.service restarted 2026-12-18T22:42:38+08:00; import retired 1; DB 199 adult rows, 0 missing files",
+  "archived_at": "2026-12-18"
+}

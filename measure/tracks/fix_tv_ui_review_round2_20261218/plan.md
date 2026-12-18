@@ -77,4 +77,13 @@ Spec: [spec.md](./spec.md). 1.4.10/168 device captures: `/tmp` review set; final
       800 px router test overflowed the Movies header after the trigger rename — fixed with the
       responsive `Sort` label (`d1c1fa87`).
 - [~] Task: Build/publish/install APK 1.4.11/169, verify on the TV, re-capture changed screens
+      **Built** `build/app/outputs/flutter-apk/app-release.apk` (60.0 MB, 21:55); **published** 1.4.11 /
+      169 (sha256 `3d55a952…`, manifest 21:56). **Installed** 22:08:42 in a confirmed idle window
+      (`playing:false` twice, 5 s apart); HOME re-asserted (`com.mediarr.mediarr_client/.MainActivity`);
+      `versionName=1.4.11`, `versionCode=169`. On-device so far: the Adult screen shows the new
+      `4k (4)` / `480p (2)` chips; 1.4.11/169 telemetry is arriving (29 smoke records before 22:27;
+      the 6 adult-1924 player errors led to the stale-row track above). **Remaining:** the owner
+      turned the TV off at ~22:33 (adb offline, ping no reply), so the changed screens have not yet
+      been re-captured; the capture set `device-20261107/screenshots/after-1.4.11/` awaits the TV
+      being back online. No functional regression seen on 1.4.11 in the telemetry.
 - [ ] Task: Archive this track and update `measure/tracks.md`

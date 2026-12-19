@@ -132,7 +132,7 @@ describe('POST /api/library/rescan/movies + /tv', () => {
     expect(response.statusCode).toBe(200);
     const unknown = response.json().data.unknownMovies as Array<{ title: string; files: string[] }>;
     expect(unknown).toHaveLength(1);
-    expect(unknown[0].files).toContain(file);
+    expect(unknown[0]!.files).toContain(file);
   });
 
   it('rescans only the TV root for /tv and maps the episode counters', async () => {

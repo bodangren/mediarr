@@ -181,13 +181,25 @@ export class SubtitleSyncService {
     this.now = options.now ?? (() => new Date());
   }
 
-  async runCycle(options: { limit?: number } = {}): Promise<CycleResult> {
+  async runCycle(options: {
+    limit?: number;
+    shouldPause?: () => boolean | Promise<boolean>;
+  } = {}): Promise<CycleResult> {
     const limit = options.limit ?? this.limit;
     const state = await this.loadState();
     const result: CycleResult = { scanned: 0, aligned: 0, skipped: 0, failed: 0 };
 
     let scannedInCycle = 0;
     for (const candidate of await this.candidates()) {
+      // Owner 2026-12-19: this pass saturated the box (2.4–3.5 s event-loop stalls, load 6.8) and
+      // the TV could not open a stream while it ran. Stop launching new alignments the moment the
+      // owner starts playing; the in-flight ffsubsync finishes on its own.
+      if (options.shouldPause && (await options.shouldPause())) {
+        console.log(
+          `Subtitle sync paused: playback started (${result.aligned} aligned, ${result.failed} failed so far)`,
+        );
+        break;
+      }
       result.scanned += 1;
       scannedInCycle += 1;
       // The candidate list is ~1,800 sidecars and each skip hashes a file. Awaiting fs

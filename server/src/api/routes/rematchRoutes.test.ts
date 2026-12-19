@@ -19,7 +19,7 @@ function createApp(register: (app: any, deps: ApiDependencies) => void, deps: Re
 }
 
 describe('POST /api/movies/:id/rematch', () => {
-  function deps() {
+  function deps(): Record<string, any> {
     return {
       prisma: {
         movie: {
@@ -109,7 +109,7 @@ describe('POST /api/movies/:id/rematch', () => {
 });
 
 describe('POST /api/series/:id/rematch', () => {
-  function deps() {
+  function deps(): Record<string, any> {
     return {
       prisma: {
         series: {

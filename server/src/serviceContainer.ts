@@ -941,6 +941,9 @@ export async function createServiceContainer(
       // each re-walked the library, doubling CPU and stalling requests.
       let bilingualCycleRunning = false;
       scheduler.schedule('bilingual-subs', '15 */2 * * *', async () => {
+        // Owner 2026-12-19: heavy passes must stand down while the owner is watching — this job
+        // was missing the playback deferral the other heavy jobs already have.
+        if (await deferHeavyJobDuringPlayback(prisma, 'bilingual-subs', playbackSessionRegistry)) return;
         if (bilingualCycleRunning) {
           console.warn('Bilingual cycle skipped: the previous cycle is still running');
           return;
@@ -964,6 +967,11 @@ export async function createServiceContainer(
       // on different minutes so a 4-core box never begins four ffmpeg/ffprobe
       // heavy jobs at once.
       scheduleHeavy(scheduler, heavyJobGate, 'subtitle-sync', '12,27,42,57 * * * *', async () => {
+        // Owner 2026-12-19: the ffsubsync pass ran right through the owner's playback (8 candidates,
+        // 11-14 min of every 15; event-loop stalls 2.4-3.5 s at load 6.8) and the TV could not open
+        // its stream ("player error: Failed to open .../api/stream/..."). It now stands down while a
+        // playback session is active and stops launching alignments when playback starts mid-pass.
+        if (await deferHeavyJobDuringPlayback(prisma, 'subtitle-sync', playbackSessionRegistry)) return;
         // A cycle of 10 long-movie sidecars can approach the 15-minute slot; overlapping cycles would
         // race on the JSON ledger, so a still-running cycle makes the next tick a no-op.
         if (subtitleSyncCycleRunning) {
@@ -978,7 +986,10 @@ export async function createServiceContainer(
           // Ten candidates took 11-14 minutes in a 15-minute slot (measured 2026-11-20
           // after embedded extraction doubled the sidecar set), so the cycle now runs
           // eight and gets its own offset instead of colliding with subtitle-extract.
-          const result = await subtitleSyncService.runCycle({ limit: 8 });
+          const result = await subtitleSyncService.runCycle({
+            limit: 8,
+            shouldPause: () => playbackSessionRegistry.isPlaying(),
+          });
           console.log(
             `Subtitle sync cycle: scanned ${result.scanned}, aligned ${result.aligned}, skipped ${result.skipped}, failed ${result.failed}`,
           );

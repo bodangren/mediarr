@@ -64,6 +64,18 @@ describe('SubtitleSyncService', () => {
     expect(entry.offsetSeconds).toBe(0);
   });
 
+  it('stops launching alignments when shouldPause reports playback (owner 2026-12-19)', async () => {
+    const aligner = fakeAligner({ offsetSeconds: 0, scale: 1 });
+    const service = new SubtitleSyncService({ statePath, candidates, aligner });
+
+    const result = await service.runCycle({ limit: 5, shouldPause: () => true });
+
+    expect(aligner.calls).toBe(0);
+    expect(result.aligned).toBe(0);
+    expect(result.failed).toBe(0);
+    expect(result.scanned).toBe(0);
+  });
+
   it('skips an unchanged sidecar that was already synced (idempotent)', async () => {
     const aligner = fakeAligner({ offsetSeconds: 0, scale: 1 });
     const service = new SubtitleSyncService({ statePath, candidates, aligner });

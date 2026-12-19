@@ -335,6 +335,84 @@ class FakeMediarrApiClient extends MediarrApiClient {
     if (searchAllWantedError != null) throw searchAllWantedError!;
   }
 
+  // --- downloads / activity (owner console #2, 2026-12-19) ---
+
+  List<TorrentItem> torrentsReturn = const [];
+  Object? getTorrentsError;
+  int getTorrentsCalls = 0;
+
+  @override
+  Future<List<TorrentItem>> getTorrents() async {
+    getTorrentsCalls += 1;
+    if (getTorrentsError != null) throw getTorrentsError!;
+    return torrentsReturn;
+  }
+
+  List<ActivityEvent> activityReturn = const [];
+  Object? getActivityError;
+  final List<
+      ({
+        int page,
+        int pageSize,
+        String? eventType,
+        String? sourceModule,
+        bool? success,
+        String? types,
+      })> getActivityCalls = [];
+
+  @override
+  Future<List<ActivityEvent>> getActivity({
+    int page = 1,
+    int pageSize = 50,
+    String? eventType,
+    String? sourceModule,
+    bool? success,
+    String? types,
+  }) async {
+    getActivityCalls.add((
+      page: page,
+      pageSize: pageSize,
+      eventType: eventType,
+      sourceModule: sourceModule,
+      success: success,
+      types: types,
+    ));
+    if (getActivityError != null) throw getActivityError!;
+    return activityReturn;
+  }
+
+  final List<String> pauseTorrentCalls = [];
+  final List<String> resumeTorrentCalls = [];
+  final List<({String infoHash, bool deleteData})> removeTorrentCalls = [];
+  Object? torrentActionError;
+
+  @override
+  Future<void> pauseTorrent(String infoHash) async {
+    pauseTorrentCalls.add(infoHash);
+    if (torrentActionError != null) throw torrentActionError!;
+  }
+
+  @override
+  Future<void> resumeTorrent(String infoHash) async {
+    resumeTorrentCalls.add(infoHash);
+    if (torrentActionError != null) throw torrentActionError!;
+  }
+
+  @override
+  Future<void> removeTorrent(String infoHash, {bool deleteData = false}) async {
+    removeTorrentCalls.add((infoHash: infoHash, deleteData: deleteData));
+    if (torrentActionError != null) throw torrentActionError!;
+  }
+
+  final List<int> retryImportCalls = [];
+  Object? retryImportError;
+
+  @override
+  Future<void> retryImport(int activityId) async {
+    retryImportCalls.add(activityId);
+    if (retryImportError != null) throw retryImportError!;
+  }
+
   // --- deleteSeries (Phase 4 Delete Series series-level action) ---
 
   Object? deleteSeriesError;

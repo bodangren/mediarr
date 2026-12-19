@@ -1674,8 +1674,20 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
   }
 
   /// Remove a torrent by info hash.
-  Future<void> removeTorrent(String infoHash) async {
-    await _dio.delete('/api/torrents/$infoHash');
+  ///
+  /// [deleteData] is always sent explicitly (owner console #2, 2026-12-19): the server's own
+  /// default is `deleteData=true`, so the TV states its choice; this client default is the safe one
+  /// (keep the files). The Wanted-owned confirmation dialog picks the value.
+  Future<void> removeTorrent(String infoHash, {bool deleteData = false}) async {
+    await _dio.delete(
+      '/api/torrents/$infoHash',
+      queryParameters: {'deleteData': deleteData},
+    );
+  }
+
+  /// Retry the import for a failed `IMPORT_FAILED` activity event (owner console #2).
+  Future<void> retryImport(int activityId) async {
+    await _dio.post('/api/activity/$activityId/retry-import');
   }
 
   /// Connects to the server's SSE stream and yields parsed events.

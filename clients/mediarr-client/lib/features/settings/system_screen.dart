@@ -37,6 +37,7 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
   final FocusNode _backNode = FocusNode(debugLabel: 'System.back');
   final FocusNode _refreshNode = FocusNode(debugLabel: 'System.refresh');
   final FocusNode _retryNode = FocusNode(debugLabel: 'System.retry');
+  final FocusNode _storageCardNode = FocusNode(debugLabel: 'System.storage');
   final FocusNode _firstActionNode = FocusNode(debugLabel: 'System.first');
 
   @override
@@ -50,6 +51,7 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
     _backNode.dispose();
     _refreshNode.dispose();
     _retryNode.dispose();
+    _storageCardNode.dispose();
     _firstActionNode.dispose();
     super.dispose();
   }
@@ -84,8 +86,9 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final hasEnabledJob = _jobs.any((job) => job.enabled);
-        (hasEnabledJob ? _firstActionNode : _refreshNode).requestFocus();
+        // Focus the storage card first: it is the top of the page, so the screen opens showing
+        // the roots instead of jumping down to the first job row (which hid STORAGE off-screen).
+        _storageCardNode.requestFocus();
       });
     } catch (error, stack) {
       if (!mounted) return;
@@ -359,14 +362,14 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _sectionHeader('Storage'),
-          _storageCard(),
+          _focusableCard(_storageCardNode, _storageCard()),
           const SizedBox(height: 18),
           _sectionHeader('System'),
-          _systemCard(),
+          _focusableCard(null, _systemCard()),
           if (_history.isNotEmpty) ...[
             const SizedBox(height: 18),
             _sectionHeader('Recent tasks'),
-            _historyCard(),
+            _focusableCard(null, _historyCard()),
           ],
           const SizedBox(height: 18),
           _sectionHeader('Scheduled jobs'),
@@ -394,6 +397,17 @@ class _SystemScreenState extends ConsumerState<SystemScreen> {
           letterSpacing: 1.2,
         ),
       ),
+    );
+  }
+
+  /// Read-only cards are focusable so the remote can move through them (as the user).
+  Widget _focusableCard(FocusNode? node, Widget card) {
+    return FocusableAction(
+      focusNode: node,
+      variant: FocusableActionVariant.button,
+      borderRadius: 10,
+      onSelect: _load,
+      child: card,
     );
   }
 

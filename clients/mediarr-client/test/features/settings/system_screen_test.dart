@@ -149,6 +149,7 @@ void main() {
     await pumpScreen(tester);
 
     await tester.ensureVisible(find.text('rss-sync'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('rss-sync'));
     await tester.pumpAndSettle();
     expect(find.text('Run rss-sync now?'), findsOneWidget);
@@ -170,6 +171,7 @@ void main() {
     await pumpScreen(tester);
 
     await tester.ensureVisible(find.text('Create backup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create backup'));
     await tester.pumpAndSettle();
     expect(find.text('Create a backup now?'), findsOneWidget);
@@ -177,6 +179,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.createBackupCalls, 0);
 
+    // Closing the dialog returns focus to the storage card at the top; scroll back down.
+    await tester.ensureVisible(find.text('Create backup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create backup'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create'));
@@ -189,6 +194,7 @@ void main() {
     await pumpScreen(tester);
 
     await tester.ensureVisible(find.text('mediarr.log'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('mediarr.log'));
     await tester.pumpAndSettle();
 

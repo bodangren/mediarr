@@ -3,37 +3,72 @@
 Spec: [spec.md](./spec.md). Review: [device-20261107/backend-api-review-20261219.md](../../../device-20261107/backend-api-review-20261219.md).
 Version train continues from 1.4.17 / 175.
 
-## Phase 1 — #1 Releases & Wanted/Missing [checkpoint: TBD]
+## Phase 1 — #1 Releases & Wanted/Missing [checkpoint: e8b89dda]
 
 - [x] Task: Release picker + Grab from Movie/Series detail and a Wanted/Missing TV screen — 88dee9f2
-      Client: `WantedItem` model + `getWanted` / `autoSearchMedia` / `searchAllWanted` API methods;
-      `ReleasePickerScreen` (search results with seeders/size/quality/indexer, Select = Grab, Back,
-      loading/empty/error); Movie detail Manage → "Search upgrades" and Series detail Manage →
-      "Search missing episodes" + per-episode search open the picker (results no longer discarded);
-      `WantedMissingScreen` (list of missing movies/episodes, Find releases + Auto search, Search
-      all, Back) reached from a new **Manage** section in Settings. No backend change needed (all
-      routes exist).
+      Client: `WantedItem`/`WantedList` model + `getWanted`/`autoSearchMedia`/`searchAllWanted`;
+      `ReleasePickerScreen` (search results with seeders/size/quality/indexer/age; Select = grab;
+      loading/empty/error+Retry; Back); Movie detail Manage → "Search upgrades" and Series detail
+      "Search all missing episodes" + per-episode search open the picker; `WantedMissingScreen`
+      (missing movies/episodes with Find releases + Auto + Search all) reached from Settings →
+      Manage. No backend change except the season-0 schema fix below.
 - [x] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
-      analyze — ed758b34
-      New release_picker_test / wanted_missing_test (10 tests), movie-detail Search-upgrades test
-      now expects the picker, settings review expects the Manage section. Full suite **710
-      passed**, analyze clean.
-- [~] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
-      grabs on the TV), HOME re-assert — TBD
-      Build started 16:33; the owner is watching Supernatural S02E06 (1673) — install waits for idle.
+      analyze — 88dee9f2
+      New release_picker_test / wanted_missing_test; movie-detail Search-upgrades test now expects
+      the picker; settings review expects the Manage section. Follow-ups: ed758b34 (settings test),
+      ca402e4b (regular-first ordering + clock spacing). Full suite green (710 at 1.4.18, 736 at
+      1.4.20, 737 at 1.4.21); analyze clean.
+- [x] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
+      grabs on the TV), HOME re-assert — e8b89dda
+      1.4.18/176 built+published 16:42 (superseded before an idle window by 1.4.19/177, installed
+      17:20; 1.4.20/178 and 1.4.21/179 follow). TV-verified: Settings → Manage; Wanted & missing
+      list; picker opens from a wanted row; specials now return "No releases found" (the 422 was
+      fixed: releaseRoutes season minimum 0, commit 241aad07); wanted list lists regular missing
+      titles first, S00 specials last. Evidence: tv-verify-owner-console-1-3.md. Finding: the engine
+      has 0 release indexers, so release searches return no candidates (indexer config is SPA-only)
+      — follow-up; the grab path is covered by tests only on the TV.
 
-## Phase 2 — #2 Downloads & Activity [checkpoint: TBD]
+## Phase 2 — #2 Downloads & Activity [checkpoint: e8b89dda]
 
-- [ ] Task: Downloads & Activity TV screen (torrents with pause/resume/remove + progress; activity
-      feed with failed-import retry; speed limits) reached from Settings → Manage — TBD
-- [ ] Task: Client API additions + tests + build/publish/install 1.4.19/177 + TV verify — TBD
+- [x] Task: Downloads & Activity TV screen (torrents with pause/resume/remove + progress; activity
+      feed with failed-import retry; speed limits) reached from Settings → Manage — 5da7a2e2
+      (Speed limits moved to #3's Downloads & playback screen.) DownloadsActivityScreen:
+      /api/torrents rows with progress bar, status/percent/size/speed/ETA, Pause/Resume + Remove
+      (shared delete-choice dialog: Cancel focused, Keep files, Delete files; removeTorrent always
+      sends deleteData explicitly — the server default is true, audit F-10, no server change);
+      /api/activity with Retry import on failed IMPORT_FAILED rows; Refresh; error+Retry; empty
+      states. Real /api/torrents payload handling fixed: strings for bytes, float speeds, 0..1
+      progress, Unknown name → "Download <hash>", downloaded-bytes fallback (241aad07).
+- [x] Task: Client API additions + tests + build/publish/install 1.4.19/177 + TV verify — e8b89dda
+      removeTorrent(deleteData) + retryImport; fake API + downloads_activity_screen_test (11 tests).
+      1.4.19/177 installed 17:20; screen TV-verified on 1.4.20/178: "23 downloads · 11 failed
+      imports", DOWNLOADS rows + Pause/Remove, activity/retry below. Finding: the engine restart
+      zeroed the WebTorrent DB progress/size/downloaded (magnet-only re-add + syncStats overwrite;
+      DB names already Unknown) → rows show "Download <hash> · Seeding · 0% · size unknown";
+      follow-up: persist torrent metadata / skip stats until ready, resolve names at grab/sync.
 
-## Phase 3 — #3 TV-safe settings + subtitle settings [checkpoint: TBD]
+## Phase 3 — #3 TV-safe settings + subtitle settings [checkpoint: e8b89dda]
 
-- [ ] Task: Backend `GET/PATCH /api/settings/client` (redacted) and `GET/PUT /api/settings/subtitles`
-      (wanted languages, provider status/keys write-only) with vitest + tsc — TBD
-- [ ] Task: TV Settings sections: subtitle languages, providers status/keys, playback/download
-      defaults; client API + tests + build/install + TV verify — TBD
+- [x] Task: Backend `GET/PATCH /api/settings/client` (redacted) and `GET/PUT /api/settings/subtitles`
+      (wanted languages, provider status/keys write-only) with vitest + tsc — 241aad07
+      GET/PATCH /api/settings/client: redacted projection (wantedLanguages, torrentLimits, streaming,
+      mediaManagement, schedulerIntervals, logging; never apiKeys/security/host/pathVisibility/
+      update), strict validator, download dirs not writable, speed-limit changes applied to the
+      running torrent manager. GET/PUT /api/settings/subtitles: wanted-language priority + provider
+      status; keys write-only and never echoed; shared normalizeWantedLanguages.
+      clientSettings.test.ts + subtitleSettings.test.ts (35 tests); tsc clean. Engine restarted
+      17:30; endpoints verified (secrets absent, subdl/opensubtitles/assrt disabled, embedded
+      unavailable).
+- [x] Task: TV Settings sections: subtitle languages, providers status/keys, playback/download
+      defaults; client API + tests + build/install + TV verify — 241aad07
+      TvSettings/TvTorrentLimits/TvStreaming/SubtitleSettings/SubtitleProviderStatus models + API
+      methods; SubtitleSettingsScreen (priority list Up/Down/Remove, Add-language picker from the
+      SPA's COMMON_LANGUAGES, provider rows, Set/Change/Clear key write-only, never shown again);
+      DownloadPlaybackSettingsScreen (D-pad cycles: max downloads/seeds, download/upload limits,
+      seed ratio/time/action, mark-watched threshold); Settings → Manage lists both. Tests: 15
+      widget tests; settings review updated. TV-verified on 1.4.20/178 (Subtitles: English · 0 of 4
+      providers active, three Set key rows + Embedded unavailable; Downloads & playback values).
+      Finding: no subtitle provider key configured (0/4) — owner action.
 
 ## Phase 4 — #4 Library management + missing library routes [checkpoint: TBD]
 

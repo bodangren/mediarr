@@ -166,6 +166,13 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   /// Set only by _exitPlayback: PopScope blocks system Back so it can implement the step-back
   /// contract (hide a visible HUD; leave playback when the HUD is hidden) — 2026-12-19.
   bool _allowPop = false;
+
+  /// One remote Back press arrives twice on this TV (a goBack key event **and** the Android route
+  /// pop). The lock collapses the pair into one step back; see [_handleBackPress]. Measured on the
+  /// X96 box 2026-12-19: one press hid the HUD and then exited; the old toggle hid then re-showed,
+  /// which is the owner's "pressing Back doesn't hide the HUD".
+  bool _backPressLocked = false;
+  Timer? _backPressLockTimer;
   // Remote seeking acceleration: repeated Left/Right presses within 1.5 s grow the jump
   // (10 s -> 30 s -> 60 s -> 5 min). Owners asked for a way to seek far without the HUD.
   DateTime _lastSeekAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -372,6 +379,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     _frameTelemetryTimer?.cancel();
     SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
     _upNextTimer?.cancel();
+    _backPressLockTimer?.cancel();
     if (!_stopRequested) {
       _stopRequested = true;
       // Only the session that still owns playback may stop it; a newer
@@ -739,6 +747,50 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     }
   }
 
+  /// One remote Back press, one step back (2026-12-19).
+  ///
+  /// Measured on the TV: a single press is delivered twice — as a goBack key event and as the
+  /// Android route pop. Without collapsing the pair, the first delivery hid the HUD and the second
+  /// exited; the old toggle hid then re-showed (the owner's "Back doesn't hide the HUD"). The 250 ms
+  /// lock makes the two deliveries one press. Modal Back semantics live here so both delivery paths
+  /// answer identically: prompt → dismiss; picker → close; Up Next → Completed; Completed/Error →
+  /// exit; HUD visible → hide; HUD hidden → exit (stop + save).
+  bool _handleBackPress() {
+    if (_backPressLocked) return true;
+    _backPressLocked = true;
+    _backPressLockTimer?.cancel();
+    _backPressLockTimer = Timer(const Duration(milliseconds: 250), () {
+      _backPressLocked = false;
+    });
+    if (_exitInProgress) return false;
+    if (_adultPromptVisible) {
+      _dismissAdultPrompt();
+      return true;
+    }
+    if (_subtitlePickerVisible) {
+      _closeSubtitlePicker();
+      return true;
+    }
+    if (_upNextPromptVisible) {
+      _dismissUpNext();
+      ref.read(playbackServiceProvider.notifier).showOverlay();
+      return true;
+    }
+    final live = ref.read(playbackServiceProvider.notifier);
+    final state = ref.read(playbackServiceProvider);
+    if (state.status == PlaybackStatus.completed ||
+        state.status == PlaybackStatus.error) {
+      _exitPlayback();
+      return true;
+    }
+    if (state.overlayVisible) {
+      live.hideOverlay();
+    } else {
+      _exitPlayback();
+    }
+    return true;
+  }
+
   bool _handleKeyEvent(
     KeyEvent event,
     PlaybackService service,
@@ -748,61 +800,31 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     final key = event.logicalKey;
     final isBack = key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape;
 
+    // Back is answered in one place; the same press may also arrive as the route pop (see
+    // _handleBackPress), and the pair must count as one step.
+    if (isBack) return _handleBackPress();
+
     // The adult keep/delete prompt owns the remote while it is up. Arrows still walk its buttons
-    // (they are handled deeper in the focus tree); Back here means "decide later", which dismisses
-    // the prompt rather than leaving the screen or toggling the HUD underneath it.
-    if (_adultPromptVisible) {
-      if (isBack) {
-        _dismissAdultPrompt();
-        return true;
-      }
-      return false;
-    }
+    // (they are handled deeper in the focus tree).
+    if (_adultPromptVisible) return false;
 
-    // The subtitle picker owns the remote while it is up (FR-4). Everything
-    // except Back bubbles to its own rows; the HUD underneath must not react.
-    if (_subtitlePickerVisible) {
-      if (isBack) {
-        _closeSubtitlePicker();
-        return true;
-      }
-      return false;
-    }
+    // The subtitle picker owns the remote while it is up (FR-4). Everything except Back bubbles to
+    // its own rows; the HUD underneath must not react.
+    if (_subtitlePickerVisible) return false;
 
-    // The Up Next prompt owns the remote while it is up (FR-4). Back answers it
-    // exactly like Cancel, so the prompt always has an escape route; arrows and
-    // Select keep walking its own two answers. Nothing here may seek the
-    // finished stream or mount the HUD behind the scrim: that is what parked
-    // focus on invisible controls and made the remote look dead.
+    // The Up Next prompt owns the remote while it is up (FR-4); arrows/Select keep walking its own
+    // two answers and cancel the countdown. Nothing here may seek the finished stream or mount the
+    // HUD behind the scrim: that is what parked focus on invisible controls.
     if (_upNextPromptVisible) {
-      if (isBack) {
-        _dismissUpNext();
-        service.showOverlay();
-        return true;
-      }
       _cancelUpNextOnInput();
       return false;
     }
 
-    // The completed overlay is the end state of playback. Back is its visible
-    // Back action — leave playback — and no key may reach the HUD behind it.
-    if (playbackState.status == PlaybackStatus.completed) {
-      if (isBack) {
-        _exitPlayback();
-        return true;
-      }
-      return false;
-    }
+    // The completed overlay is the end state of playback; no key may reach the HUD behind it.
+    if (playbackState.status == PlaybackStatus.completed) return false;
 
-    // The error screen's visible Back action is the escape route; bind Back to
-    // it too instead of toggling an unrendered HUD.
-    if (playbackState.status == PlaybackStatus.error) {
-      if (isBack) {
-        _exitPlayback();
-        return true;
-      }
-      return false;
-    }
+    // The error screen's visible Back action is the escape route; no other key reaches the HUD.
+    if (playbackState.status == PlaybackStatus.error) return false;
 
     // Overlay hidden: Left/Right seek directly and never open the HUD (the old behaviour woke the
     // overlay first, so the next press walked HUD controls instead of seeking).
@@ -847,20 +869,6 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     }
     if (key == LogicalKeyboardKey.mediaRewind) {
       service.seekRelative(const Duration(seconds: -30));
-      return true;
-    }
-    if (key == LogicalKeyboardKey.goBack || key == LogicalKeyboardKey.escape) {
-      if (_exitInProgress) return false;
-      // Step back (2026-12-19): the HUD is a layer over the video, so Back hides it; with no HUD,
-      // Back leaves playback (stop + save position). The old toggle could *show* the HUD on a Back
-      // press and never exited; Stop in the transport row and MEDIA_STOP stay as explicit exits.
-      // Read live state: the closure's captured state can lag one frame behind the first Back.
-      final liveVisible = ref.read(playbackServiceProvider).overlayVisible;
-      if (liveVisible) {
-        service.hideOverlay();
-      } else {
-        _exitPlayback();
-      }
       return true;
     }
     // FR-7: any other key wakes the overlay and restarts the 4 s hide
@@ -945,43 +953,12 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     });
 
     return PopScope(
-      // Android delivers Back as a route pop, so a Focus handler never sees it; intercept here.
+      // Android delivers Back as a route pop; on this TV the same press also arrives as a goBack
+      // key event. Both paths land in _handleBackPress, whose lock makes the pair one step back.
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        // The keep/delete prompt gets Back first, so it can never be confused with the HUD.
-        if (_adultPromptVisible) {
-          _dismissAdultPrompt();
-          return;
-        }
-        // Each modal answers Back with its own escape route (FR-4).
-        if (_subtitlePickerVisible) {
-          _closeSubtitlePicker();
-          return;
-        }
-        if (_upNextPromptVisible) {
-          _dismissUpNext();
-          ref.read(playbackServiceProvider.notifier).showOverlay();
-          return;
-        }
-        // Read live state: the closure's captured `playbackState` can be one frame stale after the
-        // first Back showed the overlay, so a second Back appeared to do nothing.
-        final live = ref.read(playbackServiceProvider.notifier);
-        final state = ref.read(playbackServiceProvider);
-        if (state.status == PlaybackStatus.completed ||
-            state.status == PlaybackStatus.error) {
-          // Back is the completed/error screen's visible Back action.
-          _exitPlayback();
-          return;
-        }
-        if (state.overlayVisible) {
-          live.hideOverlay();
-        } else {
-          // Step back: with the HUD hidden there is no layer left to dismiss, so Back leaves
-          // playback and saves the position (2026-12-19). Stop in the transport row and
-          // MEDIA_STOP remain explicit exits.
-          _exitPlayback();
-        }
+        _handleBackPress();
       },
       child: Scaffold(
       backgroundColor: Colors.black,

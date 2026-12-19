@@ -563,11 +563,56 @@ void main() {
       expect(find.text('How I Met Your Mother S01E01'), findsNothing);
       expect(find.byType(PlaybackScreen), findsOneWidget);
 
+      // The double-delivery lock is 250 ms; a genuinely later press is a new step.
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(PlaybackScreen), findsNothing);
       expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('one press delivered as a key event and a route pop is a single step',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      expect(find.text('How I Met Your Mother S01E01'), findsOneWidget);
+
+      // Measured on the TV 2026-12-19: a single Back press arrives twice, once as the Android
+      // route pop and once as a goBack key event. The pair must hide the HUD once, not
+      // hide-then-exit.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('How I Met Your Mother S01E01'), findsNothing,
+          reason: 'The duplicate delivery must not re-show the HUD either.');
+      expect(find.byType(PlaybackScreen), findsOneWidget,
+          reason: 'hide + exit from one press would drop the viewer out of the video.');
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PlaybackScreen), findsNothing);
+      expect(find.text('Library home'), findsOneWidget);
+    });
+
+    testWidgets('route pop followed by the goBack key event is also one step',
+        (tester) async {
+      await pumpPlayback(tester, mediaType: 'movie');
+      expect(find.text('How I Met Your Mother S01E01'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('How I Met Your Mother S01E01'), findsNothing);
+      expect(find.byType(PlaybackScreen), findsOneWidget);
     });
 
     testWidgets('the Stop control is in the transport row and exits',

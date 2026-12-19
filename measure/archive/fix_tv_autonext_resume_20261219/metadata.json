@@ -1,0 +1,22 @@
+{
+  "track": "fix_tv_autonext_resume_20261219",
+  "title": "Auto-advance must not inherit the first item's resume position (1.4.14)",
+  "phases": 2,
+  "actual_tasks": 5,
+  "completed_tasks": 5,
+  "checkpoints": [
+    "d1969325",
+    "a0c5fd9b"
+  ],
+  "commits": [
+    "d1969325",
+    "87aafcec",
+    "a0c5fd9b"
+  ],
+  "client_builds": [
+    "1.4.14 / 172 (sha256 53e6e342\u2026)"
+  ],
+  "verification": "device-20261107/tv-verify-1.4.14-autonext-resume.md",
+  "archived_at": "2026-12-19",
+  "follow_up": "Natural S02E06 -> S02E07 transition confirms the on-device auto-next position; YouTube queue items carry no own resume (Play all later videos start at 0:00)."
+}

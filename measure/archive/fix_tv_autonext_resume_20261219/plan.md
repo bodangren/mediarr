@@ -26,19 +26,20 @@ Spec: [spec.md](./spec.md).
       09:57 `subtitle-sync` heavy pass — the playback continued; no client errors). Full suite log
       `/tmp/full_suite_1.4.14.log` on the host.
 
-## Phase 2 — Ship and verify [checkpoint: TBD]
+## Phase 2 — Ship and verify [checkpoint: a0c5fd9b]
 
-- [~] Task: Build/publish/install APK 1.4.14/172 in an idle window, HOME re-assert, TV check —
-      TBD
+- [x] Task: Build/publish/install APK 1.4.14/172 in an idle window, HOME re-assert, TV check — a0c5fd9b
       Built 10:06 (sha256 `53e6e3425429e9db856dcb57787be908072cac6003cb73d8800bd015de2c21bb`,
       59,986,041 bytes), published 10:07 (manifest versionCode 172 / versionName 1.4.14).
-      **Install pending an idle window:** the owner is watching Supernatural S02E05 (id 1668,
-      playing; ~27/40 min at 10:14, ends ~10:28); I will not restart the app mid-episode. The
-      running 1.4.13 route keeps S02E04's 26:07 resume, so its auto-next at the end will jump
-      again until 1.4.14 is installed. Device check planned on the idle window: play YouTube
-      "SpaceX Insider" (9:31, own resume 8:35) to the end and let the countdown auto-advance —
-      the next video must start at 00:00, not 8:35 (the 1.4.13 carryover); re-check Back
-      hide/exit. Then HOME re-assert, version 1.4.14/172 verified, archive.
-- [ ] Task: Archive this track and update `measure/tracks.md` — TBD
-      Evidence doc to write: `device-20261107/tv-verify-1.4.14-autonext-resume.md`; captures
-      `screenshots/after-1.4.14/`.
+      Installed 10:45 after the owner's **"Install"**, TV idle (`playing:false`, sessions `[]`);
+      HOME re-asserted (`com.mediarr.mediarr_client/.MainActivity`, `isDefault=true`);
+      `versionName=1.4.14`, `versionCode=172`, app resumed at Home; TV restored to Home 10:50 and
+      11:07. Evidence `device-20261107/tv-verify-1.4.14-autonext-resume.md` (commit a0c5fd9b).
+      The auto-next **behaviour** is verified by the red→green tests; the natural on-device
+      confirmation is the owner's S02E06 → S02E07 transition (S02E06 at 319 s / 13%; S02E07 has no
+      progress → must open at 0:00, not 319 s). The YouTube Play all device replay was skipped
+      because its next item's saved resume (Reading Unhedged 14:06) would have been overwritten;
+      that path is unit-verified (5:54 → 0:00).
+- [x] Task: Archive this track and update `measure/tracks.md` — a0c5fd9b
+      Archived to `measure/archive/fix_tv_autonext_resume_20261219/`; `metadata.json` written;
+      registry ARCHIVED 2026-12-19.

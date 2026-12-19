@@ -355,6 +355,8 @@ class _DownloadPlaybackSettingsScreenState
                         ),
                       ),
                     ),
+                    // Keep the header actions clear of the shell's top-right clock.
+                    const SizedBox(width: 120),
                   ],
                 ),
               ),

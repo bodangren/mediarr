@@ -57,14 +57,20 @@ class _WantedMissingScreenState extends ConsumerState<WantedMissingScreen> {
       _error = null;
     });
     try {
-      final wanted = await ref.read(apiClientProvider.notifier).getWanted();
+      // One request: the engine allows up to 10k rows and answers 1186 in ~1.3 s. Then list the
+      // regular missing movies/episodes first and the S00 specials last.
+      final wanted =
+          await ref.read(apiClientProvider.notifier).getWanted(pageSize: 2000);
       if (!mounted) return;
+      final regular = wanted.items.where((item) => !item.isSpecial).toList();
+      final specials = wanted.items.where((item) => item.isSpecial).toList();
+      final ordered = [...regular, ...specials];
       setState(() {
-        _items = wanted.items;
+        _items = ordered;
         _total = wanted.totalCount;
         _loading = false;
       });
-      if (wanted.items.isNotEmpty) {
+      if (ordered.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _firstRowNode.requestFocus();
         });
@@ -183,16 +189,19 @@ class _WantedMissingScreenState extends ConsumerState<WantedMissingScreen> {
   Widget build(BuildContext context) {
     final items = _items ?? const <WantedItem>[];
     final movies = items.where((i) => i.isMovie).length;
-    final episodes = items.where((i) => i.isEpisode).length;
+    final episodes = items.where((i) => i.isEpisode && !i.isSpecial).length;
+    final specials = items.where((i) => i.isSpecial).length;
+    final total = _total > 0 ? _total : items.length;
     final summary = _loading
         ? 'Loading…'
         : _error != null
             ? 'Could not load the wanted list'
             : items.isEmpty
                 ? 'Nothing is missing — the library is complete'
-                : '${items.length} shown${_total > items.length ? ' of $_total' : ''} · '
+                : '$total missing${_total > items.length ? ' (${items.length} shown)' : ''} · '
                     '$movies ${movies == 1 ? 'movie' : 'movies'} · '
-                    '$episodes ${episodes == 1 ? 'episode' : 'episodes'}';
+                    '$episodes ${episodes == 1 ? 'episode' : 'episodes'}'
+                    '${specials > 0 ? ' · $specials specials last' : ''}';
 
     return NetflixScaffold(
       child: Scaffold(
@@ -271,6 +280,8 @@ class _WantedMissingScreenState extends ConsumerState<WantedMissingScreen> {
                       label: _searchingAll ? 'Searching…' : 'Search all',
                       onPressed: _searchAll,
                     ),
+                    // Keep the header actions clear of the shell's top-right clock.
+                    const SizedBox(width: 120),
                   ],
                 ),
               ),
@@ -381,11 +392,33 @@ class _WantedMissingScreenState extends ConsumerState<WantedMissingScreen> {
         ),
       );
     }
+    final firstSpecial =
+        items.indexWhere((item) => item.isSpecial);
+    final specialsHeaderIndex = firstSpecial > 0 ? firstSpecial : -1;
+    final rowCount = items.length + (specialsHeaderIndex >= 0 ? 1 : 0);
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-      itemCount: items.length,
+      itemCount: rowCount,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
+      itemBuilder: (context, rawIndex) {
+        var index = rawIndex;
+        if (specialsHeaderIndex >= 0) {
+          if (rawIndex == specialsHeaderIndex) {
+            return const Padding(
+              padding: EdgeInsets.only(top: 8, bottom: 2),
+              child: Text(
+                'SPECIAL EPISODES (S00) — rarely have releases',
+                style: TextStyle(
+                  color: MediarrColors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            );
+          }
+          if (rawIndex > specialsHeaderIndex) index = rawIndex - 1;
+        }
         final item = items[index];
         final busy = _autoBusyId == item.id;
         return Row(

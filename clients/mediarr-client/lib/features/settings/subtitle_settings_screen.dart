@@ -339,6 +339,8 @@ class _SubtitleSettingsScreenState
                         ),
                       ),
                     ),
+                    // Keep the header actions clear of the shell's top-right clock.
+                    const SizedBox(width: 120),
                   ],
                 ),
               ),

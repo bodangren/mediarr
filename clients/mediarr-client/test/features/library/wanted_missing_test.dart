@@ -53,10 +53,12 @@ void main() {
     expect(find.text('Wanted & missing'), findsOneWidget);
     expect(find.text('Alien: Earth (2025)'), findsOneWidget);
     expect(find.text('The Expanse · S04E10 · Cibola Burn'), findsOneWidget);
-    expect(find.textContaining('2 shown'), findsOneWidget);
+    expect(find.textContaining('2 missing'), findsOneWidget);
     expect(find.textContaining('1 movie'), findsOneWidget);
     expect(find.textContaining('1 episode'), findsOneWidget);
     expect(api.getWantedCalls, hasLength(1));
+    expect(api.getWantedCalls.single.pageSize, 2000,
+        reason: 'The TV fetches the whole wanted list in one page (1186 rows load in ~1.3 s).');
   });
 
   testWidgets('Select opens the release picker and a grab reports back', (tester) async {
@@ -91,6 +93,36 @@ void main() {
     expect(find.text('Wanted & missing'), findsOneWidget);
     expect(find.text('Sent to downloader'), findsOneWidget,
         reason: 'The wanted screen confirms a successful grab.');
+  });
+
+  testWidgets('regular missing titles come before S00 specials', (tester) async {
+    const special = WantedItem(
+      type: 'episode',
+      id: 99,
+      seriesId: 3,
+      seriesTitle: 'Supernatural',
+      seasonNumber: 0,
+      episodeNumber: 1,
+      title: 'Unaired Pilot',
+    );
+    // The server returns the special first; the TV reorders it below the regular row.
+    api.wantedReturn = const [special, _movie];
+    api.wantedTotalCount = 2;
+    await pumpWanted(tester);
+
+    expect(find.text('SPECIAL EPISODES (S00) — rarely have releases'), findsOneWidget);
+    expect(find.textContaining('2 missing'), findsOneWidget);
+    expect(find.textContaining('2 specials last'), findsNothing);
+    expect(find.textContaining('1 specials last'), findsOneWidget);
+    final movieY = tester.getTopLeft(find.text('Alien: Earth (2025)')).dy;
+    final specialY =
+        tester.getTopLeft(find.text('Supernatural · S00E01 · Unaired Pilot')).dy;
+    expect(movieY, lessThan(specialY),
+        reason: 'The regular missing movie must be listed before the S00 special.');
+    // The first row is the movie, so Select opens the release picker for it.
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(api.searchReleasesCalls.single.query, 'Alien: Earth');
   });
 
   testWidgets('an episode row searches the series with its season and episode', (tester) async {

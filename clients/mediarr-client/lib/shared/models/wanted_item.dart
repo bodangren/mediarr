@@ -33,6 +33,10 @@ class WantedItem {
   bool get isEpisode => type == 'episode';
   bool get isMovie => type == 'movie';
 
+  /// Season 0 = specials (S00Exx). The engine's wanted list puts them first; the TV lists them
+  /// last because they are rarely downloadable and were 817 of 1186 rows on 2026-12-19.
+  bool get isSpecial => isEpisode && (seasonNumber ?? 0) == 0;
+
   /// `S02E04` for an episode; empty for a movie.
   String get code {
     if (!isEpisode) return '';

@@ -1,0 +1,1 @@
+Owner P0 2026-12-19: subtitle-sync/bilingual playback deferral + runCycle shouldPause; mitigated by disabling subtitle-sync & restarting at 20:51 (streams 206 0.2-0.4s).

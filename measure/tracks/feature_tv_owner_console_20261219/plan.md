@@ -5,7 +5,7 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 1 — #1 Releases & Wanted/Missing [checkpoint: TBD]
 
-- [~] Task: Release picker + Grab from Movie/Series detail and a Wanted/Missing TV screen — TBD
+- [x] Task: Release picker + Grab from Movie/Series detail and a Wanted/Missing TV screen — 88dee9f2
       Client: `WantedItem` model + `getWanted` / `autoSearchMedia` / `searchAllWanted` API methods;
       `ReleasePickerScreen` (search results with seeders/size/quality/indexer, Select = Grab, Back,
       loading/empty/error); Movie detail Manage → "Search upgrades" and Series detail Manage →
@@ -13,8 +13,8 @@ Version train continues from 1.4.17 / 175.
       `WantedMissingScreen` (list of missing movies/episodes, Find releases + Auto search, Search
       all, Back) reached from a new **Manage** section in Settings. No backend change needed (all
       routes exist).
-- [ ] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
-      analyze — TBD
+- [~] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
+      analyze — 88dee9f2 (tests); full suite running
 - [ ] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
       grabs on the TV), HOME re-assert — TBD
 

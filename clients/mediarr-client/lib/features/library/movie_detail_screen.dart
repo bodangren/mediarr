@@ -208,6 +208,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
           kind: FixMatchKind.movie,
           id: _movie.id,
           currentTitle: _movie.title,
+          currentYear: _movie.year,
         ),
       ),
     );

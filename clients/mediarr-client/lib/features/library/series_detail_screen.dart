@@ -536,6 +536,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
           kind: FixMatchKind.series,
           id: series.id,
           currentTitle: series.title,
+          currentYear: series.year,
         ),
       ),
     );

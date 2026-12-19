@@ -23,11 +23,16 @@ class FixMatchScreen extends ConsumerStatefulWidget {
     required this.kind,
     required this.id,
     required this.currentTitle,
+    this.currentYear,
   });
 
   final FixMatchKind kind;
   final int id;
   final String currentTitle;
+
+  /// Year of the current match, so only the real current entry is tagged "current title"
+  /// (same-titled remakes like 12 Angry Men 1957/1997/2026 must not all be tagged).
+  final int? currentYear;
 
   @override
   ConsumerState<FixMatchScreen> createState() => _FixMatchScreenState();
@@ -402,7 +407,9 @@ class _FixMatchScreenState extends ConsumerState<FixMatchScreen> {
         final meta = <String>[
           if (candidate.year != null) '${candidate.year}',
           candidate.isMovie ? 'Movie' : 'TV',
-          if (candidate.title == widget.currentTitle) 'current title',
+          if (candidate.title == widget.currentTitle &&
+              (widget.currentYear == null || candidate.year == widget.currentYear))
+            'current title',
         ].join(' · ');
         return FocusableAction(
           focusNode: index == 0 ? _firstRowNode : null,

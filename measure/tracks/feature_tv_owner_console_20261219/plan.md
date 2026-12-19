@@ -96,8 +96,8 @@ Version train continues from 1.4.17 / 175.
       Movie/Series Manage: Monitor/Unmonitor, Rescan files/series, Fix match, Delete → Keep files
       / Delete files / Cancel dialog (Cancel focused; deleteFiles always explicit); movie detail
       `_movie` state refreshed after actions. fix_match_test + new movie/series detail cases =
-      46 pass; analyze clean; code committed. PENDING: full suite result (running), engine restart
-      to load the new routes, build 1.4.22/180, install + TV verify, evidence.
+      46 pass; analyze clean; code committed. **Full suite 751 passed** (19:47). PENDING: engine
+      restart to load the new routes, build 1.4.22/180, install + TV verify, evidence.
 
 ## Phase 5 — #5 System panel [checkpoint: TBD]
 

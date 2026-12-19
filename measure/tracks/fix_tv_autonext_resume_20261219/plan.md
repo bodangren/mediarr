@@ -4,15 +4,14 @@ Spec: [spec.md](./spec.md).
 
 ## Phase 1 — Fix and test [checkpoint: d1969325]
 
-- [x] Task: Failing tests for the carryover — episode auto-advance (no next resume, next's own
-      resume), Retry after auto-advance failure, YouTube Play all — d1969325
-      Red first: S02E04 resumed at 26:07 → auto-advance opened S02E05 at **26:07** instead of
+- [x] Task: Failing tests for the carryover — episode auto-advance, Retry, YouTube Play all — d1969325
+      Next episode with no resume / its own resume, Retry after an auto-advance failure, and
+      YouTube Play all. Red first: S02E04 resumed at 26:07 → auto-advance opened S02E05 at **26:07** instead of
       0:00; with a 600 s own position it opened at **26:07** instead of 600; Retry after a failed
       auto-advance open at **26:07** instead of 600; YouTube Play all's next video at **5:54**
       instead of 0:00. Probe episode: S02E04 (1663) resumed at 26:07, finished 2530/2535 at
       09:47:11; S02E05 (1668) had no progress of its own.
-- [x] Task: Bind the initial resume to the opened item only; queue items use their own manifest
-      resume — d1969325
+- [x] Task: Bind the initial resume to the opened item only; queue items use their own manifest resume — d1969325
       `playback_screen.dart`: `_advancedToQueueItem` (set in `_advanceToNext`, persists across
       `_playCurrentItem` so the error screen's `onRetry: _playCurrentItem` keeps the rule).
       `_playCurrentItem` seeds `resumeFrom = _advancedToQueueItem ? Duration.zero :

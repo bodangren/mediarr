@@ -1,0 +1,1 @@
+1.4.14 auto-next resume fix verification: root cause widget.resumeFrom carryover into auto-advanced items; fix d1969325; 694 tests + analyze; 1.4.14/172 built 10:06, published 10:07, installed 10:45 on the owner's 'Install' with HOME re-asserted and version verified. Natural S02E06->S02E07 transition is the on-device confirmation.

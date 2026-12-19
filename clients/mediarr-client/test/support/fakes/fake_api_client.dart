@@ -926,4 +926,72 @@ class FakeMediarrApiClient extends MediarrApiClient {
     triggerJobCalls.add(taskId);
     if (triggerJobError != null) throw triggerJobError!;
   }
+
+  // --- YouTube management (owner console #6, 2026-12-20) ---
+
+  List<YoutubeSubscription> youtubeSubscriptionsReturn = const [];
+  List<YoutubeQueueVideo> youtubeFailedReturn = const [];
+  List<YoutubeQueueVideo> youtubePendingReturn = const [];
+  Object? youtubeManageError;
+  Object? youtubeAddError;
+  final List<String> youtubeAddCalls = [];
+  final List<int> youtubePollCalls = [];
+  final List<int> youtubeRemoveCalls = [];
+  final List<int> youtubeRetryCalls = [];
+  final List<int> youtubeDownloadCalls = [];
+  final List<int> youtubeDeleteFileCalls = [];
+  final List<({int id, bool watched})> youtubeWatchedCalls = [];
+
+  @override
+  Future<List<YoutubeSubscription>> getYoutubeSubscriptions() async {
+    if (youtubeManageError != null) throw youtubeManageError!;
+    return youtubeSubscriptionsReturn;
+  }
+
+  @override
+  Future<YoutubeSubscription?> addYoutubeSubscription(String url) async {
+    youtubeAddCalls.add(url);
+    if (youtubeAddError != null) throw youtubeAddError!;
+    return YoutubeSubscription(id: 99, kind: 'CHANNEL', url: url, title: url);
+  }
+
+  @override
+  Future<void> pollYoutubeSubscription(int id) async {
+    youtubePollCalls.add(id);
+  }
+
+  @override
+  Future<void> deleteYoutubeSubscription(int id) async {
+    youtubeRemoveCalls.add(id);
+  }
+
+  @override
+  Future<List<YoutubeQueueVideo>> getYoutubeQueueVideos({
+    String status = 'PENDING',
+    int limit = 50,
+  }) async {
+    if (youtubeManageError != null) throw youtubeManageError!;
+    return status == 'FAILED' ? youtubeFailedReturn : youtubePendingReturn;
+  }
+
+  @override
+  Future<void> retryYoutubeVideo(int id) async {
+    youtubeRetryCalls.add(id);
+  }
+
+  @override
+  Future<void> downloadYoutubeVideo(int id) async {
+    youtubeDownloadCalls.add(id);
+  }
+
+  @override
+  Future<void> deleteYoutubeFile(int id) async {
+    youtubeDeleteFileCalls.add(id);
+  }
+
+  @override
+  Future<bool> setYoutubeWatched(int id, {required bool watched}) async {
+    youtubeWatchedCalls.add((id: id, watched: watched));
+    return watched;
+  }
 }

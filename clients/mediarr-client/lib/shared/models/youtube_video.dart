@@ -186,3 +186,77 @@ class YoutubeVideoPage {
       );
 }
 
+/// One YouTube source (`GET /api/youtube/subscriptions`), managed from the TV manage screen
+/// (owner console #6, 2026-12-20).
+class YoutubeSubscription {
+  const YoutubeSubscription({
+    required this.id,
+    required this.kind,
+    required this.url,
+    this.title,
+    this.enabled = true,
+    this.lastPolledAt,
+    this.lastError,
+    this.added,
+  });
+
+  final int id;
+  final String kind;
+  final String url;
+  final String? title;
+  final bool enabled;
+  final String? lastPolledAt;
+  final String? lastError;
+  final String? added;
+
+  String get displayName {
+    final value = title?.trim();
+    return value == null || value.isEmpty ? url : value;
+  }
+
+  factory YoutubeSubscription.fromJson(Map<String, dynamic> json) {
+    return YoutubeSubscription(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      kind: json['kind'] as String? ?? 'CHANNEL',
+      url: json['url'] as String? ?? '',
+      title: json['title'] as String?,
+      enabled: json['enabled'] as bool? ?? true,
+      lastPolledAt: json['lastPolledAt'] is String ? json['lastPolledAt'] as String : null,
+      lastError: json['lastError'] as String?,
+      added: json['added'] is String ? json['added'] as String : null,
+    );
+  }
+}
+
+/// One row of `GET /api/youtube/queue/videos?status=…` (failed or pending downloads).
+class YoutubeQueueVideo {
+  const YoutubeQueueVideo({
+    required this.id,
+    required this.title,
+    required this.status,
+    this.videoId = '',
+    this.channel,
+    this.attempts = 0,
+    this.error,
+  });
+
+  final int id;
+  final String videoId;
+  final String title;
+  final String status;
+  final String? channel;
+  final int attempts;
+  final String? error;
+
+  factory YoutubeQueueVideo.fromJson(Map<String, dynamic> json) {
+    return YoutubeQueueVideo(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      videoId: json['videoId'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      channel: json['channel'] as String?,
+      attempts: (json['attempts'] as num?)?.toInt() ?? 0,
+      error: json['error'] as String?,
+    );
+  }
+}

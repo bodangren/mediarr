@@ -1072,6 +1072,95 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
     return null;
   }
 
+  // --- YouTube management (owner console #6, 2026-12-20) ---
+
+  Future<List<YoutubeSubscription>> getYoutubeSubscriptions() async {
+    final response = await _dio.get('/api/youtube/subscriptions');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(YoutubeSubscription.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  /// Add a channel (@handle or UC…) or playlist URL. Throws on an invalid URL (422).
+  Future<YoutubeSubscription?> addYoutubeSubscription(String url) async {
+    final response = await _dio.post('/api/youtube/subscriptions', data: {'url': url});
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return YoutubeSubscription.fromJson(data);
+    }
+    return null;
+  }
+
+  Future<void> pollYoutubeSubscription(int id) async {
+    await _dio.post('/api/youtube/subscriptions/$id/poll');
+  }
+
+  Future<void> deleteYoutubeSubscription(int id) async {
+    await _dio.delete('/api/youtube/subscriptions/$id');
+  }
+
+  Future<List<YoutubeQueueVideo>> getYoutubeQueueVideos({
+    String status = 'PENDING',
+    int limit = 50,
+  }) async {
+    final response = await _dio.get(
+      '/api/youtube/queue/videos',
+      queryParameters: {'status': status, 'limit': limit},
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic> && data['items'] is List) {
+        return (data['items'] as List)
+            .whereType<Map<String, dynamic>>()
+            .map(YoutubeQueueVideo.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  /// Put a FAILED video back in the queue (instant; the scheduled worker downloads it).
+  Future<void> retryYoutubeVideo(int id) async {
+    await _dio.post('/api/youtube/videos/$id/retry');
+  }
+
+  /// Download one pending/failed video now. The engine runs yt-dlp inside the request, so the
+  /// receive timeout is minutes rather than the default 30 s.
+  Future<void> downloadYoutubeVideo(int id) async {
+    await _dio.post(
+      '/api/youtube/videos/$id/download',
+      options: Options(
+        receiveTimeout: const Duration(minutes: 4),
+        sendTimeout: const Duration(seconds: 30),
+      ),
+    );
+  }
+
+  /// Delete the downloaded file + thumbnail; the queue row stays as a tombstone.
+  Future<void> deleteYoutubeFile(int id) async {
+    await _dio.delete('/api/youtube/videos/$id/file');
+  }
+
+  /// Explicit watched/unwatched (owner console #6, review #16).
+  Future<bool> setYoutubeWatched(int id, {required bool watched}) async {
+    final response = await _dio.post(
+      '/api/youtube/videos/$id/watched',
+      data: {'watched': watched},
+    );
+    final data = _unwrap(response.data);
+    if (data is Map<String, dynamic>) {
+      return data['isWatched'] as bool? ?? watched;
+    }
+    return watched;
+  }
+
   /// Unified server-side library search (movies, series, episodes).
   Future<List<LibrarySearchItem>> searchLibrary({
     required String query,

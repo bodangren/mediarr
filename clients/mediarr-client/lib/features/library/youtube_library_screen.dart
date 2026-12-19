@@ -8,6 +8,7 @@ import '../../core/widgets/netflix_scaffold.dart';
 import '../../core/widgets/tv_context_menu.dart';
 import '../../shared/models/youtube_video.dart';
 import '../../shared/services/api_client.dart';
+import 'youtube_manage_screen.dart';
 
 /// YouTube library screen (track feature_youtube_library_20261107).
 ///
@@ -135,6 +136,16 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
     });
   }
 
+  /// Open the YouTube management screen (owner console #6): queue, subscriptions, videos.
+  Future<void> _openManage() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => YoutubeManageScreen(api: widget.api),
+      ),
+    );
+    if (mounted) unawaited(_load());
+  }
+
   void _showYoutubeViewMenu() {
     final queue = _queue;
     showTvContextMenu(context, title: 'Sort & filter', actions: [
@@ -142,7 +153,12 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
         TvContextAction(
           label: 'Download queue',
           subtitle: '${queue.summaryLine} · downloads run every 20 minutes',
-          onSelected: () {},
+          // 2026-12-20: this row used to be a no-op; it now opens the management screen's queue.
+          onSelected: () {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(_openManage());
+            });
+          },
         ),
       TvContextAction(
         label: _sort == 'added' ? '✓ Recently added' : 'Recently added',
@@ -327,6 +343,25 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                         Icon(Icons.tune, color: Colors.white, size: 20),
                         SizedBox(width: 6),
                         Text('View', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FocusableAction(
+                    variant: FocusableActionVariant.button,
+                    borderRadius: 8,
+                    onSelect: _openManage,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111827),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF262635)),
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.settings, color: Colors.white, size: 20),
+                        SizedBox(width: 6),
+                        Text('Manage', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                       ]),
                     ),
                   ),

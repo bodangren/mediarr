@@ -18,6 +18,7 @@ import '../../shared/widgets/similar_titles_row.dart';
 import '../../shared/widgets/subtitle_badge.dart';
 import '../playback/playback_navigation.dart';
 import 'subtitle_search_sheet.dart';
+import 'release_picker_screen.dart';
 
 class MovieDetailScreen extends ConsumerStatefulWidget {
   const MovieDetailScreen({super.key, required this.movie});
@@ -168,17 +169,27 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
     }
   }
 
-  void _searchUpgrades() {
+  /// Opens the release picker (API review item #1, 2026-12-19). Before this the search results
+  /// were thrown away and `grabRelease` had no call site, so the owner could not choose a release.
+  Future<void> _searchUpgrades() async {
     final movie = widget.movie;
-    final client = ref.read(apiClientProvider.notifier);
-    client.searchReleases(
-      query: movie.title,
-      type: MediarrApiClient.searchTypeMovie,
-      year: movie.year,
+    final grabbed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReleasePickerScreen(
+          subject: movie.year != null
+              ? '${movie.title} (${movie.year})'
+              : movie.title,
+          query: movie.title,
+          type: MediarrApiClient.searchTypeMovie,
+          year: movie.year,
+        ),
+      ),
     );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Searching for upgrades...')),
-    );
+    if (grabbed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sent to downloader')),
+      );
+    }
   }
 
   void _showSubtitleSearch() {
@@ -249,7 +260,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
             ManageMenuAction(
               label: 'Search upgrades',
               icon: Icons.upgrade,
-              onSelected: _searchUpgrades,
+              onSelected: () => unawaited(_searchUpgrades()),
             ),
             ManageMenuAction(
               label: 'Delete movie',

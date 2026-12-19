@@ -295,7 +295,7 @@ void main() {
     );
 
     testWidgets(
-      'Search Upgrades action triggers a search and shows a SnackBar',
+      'Search Upgrades action opens the release picker',
       (tester) async {
         await pumpDetail(tester);
 
@@ -311,13 +311,16 @@ void main() {
                 'action (not the existing in-sheet "Search for Upgrade" '
                 'launcher).');
 
-        // Tap the row → SnackBar appears with phase feedback.
+        // Tapping the row opens the release picker (API review item #1, 2026-12-19).
+        // Before this the results were discarded and only a SnackBar appeared.
         await tester.tap(find.text('Search upgrades'));
         await tester.pumpAndSettle();
-        expect(find.byType(SnackBar), findsOneWidget,
+        expect(find.text('Releases'), findsOneWidget,
             reason:
-                'Tapping Search Upgrades must surface feedback via a SnackBar '
-                '(not just the bottom-sheet QualityUpgradeSheet).');
+                'Search upgrades must open the release picker (the results '
+                'used to be thrown away).');
+        expect(find.text('No releases found'), findsOneWidget,
+            reason: 'The fake returns no releases, so the picker shows its empty state.');
       },
     );
 

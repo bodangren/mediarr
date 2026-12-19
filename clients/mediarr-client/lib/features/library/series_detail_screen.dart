@@ -20,6 +20,7 @@ import '../../shared/widgets/similar_titles_row.dart';
 import '../playback/playback_navigation.dart';
 import '../playback/playback_queue.dart';
 import 'series_next_up.dart';
+import 'release_picker_screen.dart';
 
 class SeriesDetailScreen extends ConsumerStatefulWidget {
   const SeriesDetailScreen({super.key, required this.series});
@@ -404,82 +405,44 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
 
   Future<void> _searchEpisode(EpisodeListItem episode) async {
     final seasonNumber = _episodeSeasonMap[episode.id] ?? 1;
-    final client = ref.read(apiClientProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Searching for S${_pad(seasonNumber)}E${_pad(episode.episodeNumber)}…',
+    final epTitle = (episode.title ?? '').trim();
+    final grabbed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReleasePickerScreen(
+          subject: '${widget.series.title} · S${_pad(seasonNumber)}E${_pad(episode.episodeNumber)}'
+              '${epTitle.isEmpty ? '' : ' · $epTitle'}',
+          query: widget.series.title,
+          type: MediarrApiClient.searchTypeTv,
+          season: seasonNumber,
+          episode: episode.episodeNumber,
         ),
       ),
     );
-    try {
-      final releases = await client.searchReleases(
-        query: widget.series.title,
-        type: MediarrApiClient.searchTypeTv,
-        season: seasonNumber,
-        episode: episode.episodeNumber,
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            releases.isEmpty
-                ? 'No releases found for this episode'
-                : '${releases.length} release(s) found for this episode',
-          ),
-        ),
-      );
-    } catch (error, stack) {
-      unawaited(
-        ref
-            .read(errorReporterProvider)
-            .report(
-              message: 'episode release search failed: $error',
-              stack: stack.toString(),
-              route: '/series/${widget.series.id}',
-              context: {'episodeId': episode.id, 'season': seasonNumber},
-            ),
-      );
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Release search failed')),
+    if (grabbed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sent to downloader')),
       );
     }
   }
 
   String _pad(int n) => n.toString().padLeft(2, '0');
 
-
-  /// Release search for episodes the library is missing (was a top-level CTA).
+  /// Release search for episodes the library is missing — opens the release picker (item #1).
   Future<void> _searchMissingEpisodes() async {
-    final client = ref.read(apiClientProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Searching for missing episodes…')),
-    );
-    try {
-      final releases = await client.searchReleases(
-        query: widget.series.title,
-        type: MediarrApiClient.searchTypeTv,
-        year: widget.series.year,
-      );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            releases.isEmpty
-                ? 'No releases found'
-                : '${releases.length} release(s) found',
-          ),
+    final grabbed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ReleasePickerScreen(
+          subject: widget.series.title,
+          query: widget.series.title,
+          type: MediarrApiClient.searchTypeTv,
+          year: widget.series.year,
         ),
+      ),
+    );
+    if (grabbed == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sent to downloader')),
       );
-    } catch (error, stack) {
-      unawaited(
-        ref.read(errorReporterProvider).report(
-              message: 'series release search failed: $error',
-              stack: stack.toString(),
-              route: '/series/${widget.series.id}',
-            ),
-      );
-      messenger.showSnackBar(const SnackBar(content: Text('Release search failed')));
     }
   }
 

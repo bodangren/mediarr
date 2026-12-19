@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/mediarr_theme.dart';
 import '../../core/widgets/netflix_scaffold.dart';
+import '../library/wanted_missing_screen.dart';
 import '../../features/playback/playback_queue.dart';
 import '../../shared/services/api_client.dart';
 import '../../shared/utils/async_value_ext.dart';
@@ -139,6 +140,45 @@ class SettingsScreen extends ConsumerWidget {
                             // not as another navigation row (UI review round 2,
                             // 2026-12-18). Select on the row still toggles.
                             _SettingsSwitch(value: autoplay),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _SettingsSectionHeader('Manage'),
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const WantedMissingScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.playlist_add_check,
+                                color: MediarrColors.textPrimary, size: 24),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Wanted & missing',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(Icons.chevron_right,
+                                color: MediarrColors.textSecondary, size: 26),
                           ],
                         ),
                       ),

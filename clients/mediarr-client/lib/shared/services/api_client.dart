@@ -19,6 +19,7 @@ import '../models/movie.dart';
 import '../models/subtitle_coverage.dart';
 import 'subtitle_search_path.dart';
 import '../models/search_result.dart';
+import '../models/wanted_item.dart';
 import '../models/series.dart';
 import '../models/subtitle_models.dart';
 import 'api_config.dart';
@@ -1361,6 +1362,48 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
       body['downloadClientId'] = downloadClientId;
     }
     await _dio.post('/api/releases/grab', data: body);
+  }
+
+  /// Wanted & missing list (API review item #1, 2026-12-19): monitored movies with no file plus
+  /// missing episodes of monitored series, ordered by the server's viewing priority. The TV shows
+  /// the first page (the server allows up to 10k rows; 500 keeps one request).
+  Future<WantedList> getWanted({String? type, int page = 1, int pageSize = 500}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/media/wanted',
+      queryParameters: {
+        'page': page,
+        'pageSize': pageSize,
+        if (type != null) 'type': type,
+      },
+    );
+    final raw = _decode(response.data);
+    final items = <WantedItem>[];
+    if (raw is Map<String, dynamic>) {
+      final data = raw['data'];
+      if (data is List) {
+        for (final entry in data) {
+          if (entry is Map) {
+            items.add(WantedItem.fromJson(Map<String, dynamic>.from(entry)));
+          }
+        }
+      }
+    }
+    final meta = raw is Map<String, dynamic> ? raw['meta'] : null;
+    final total = meta is Map && meta['totalCount'] is num
+        ? (meta['totalCount'] as num).toInt()
+        : items.length;
+    return WantedList(items: items, totalCount: total);
+  }
+
+  /// Ask the server to search and grab the best release for one wanted movie/episode.
+  /// The server answers 404 `NO_RELEASES` when nothing matched.
+  Future<void> autoSearchMedia({required int id, required String type}) async {
+    await _dio.post('/api/media/$id/auto-search', data: {'type': type});
+  }
+
+  /// Trigger the background search for every wanted movie/episode.
+  Future<void> searchAllWanted() async {
+    await _dio.post('/api/wanted/search-all');
   }
 
   /// Owner request 2026-11-28: request the missing parts of a collection from the TV. The server

@@ -8,6 +8,7 @@ import 'package:mediarr_client/shared/models/movie.dart';
 import 'package:mediarr_client/shared/models/youtube_video.dart';
 import 'package:mediarr_client/shared/models/music.dart';
 import 'package:mediarr_client/shared/models/search_result.dart';
+import 'package:mediarr_client/shared/models/wanted_item.dart';
 import 'package:mediarr_client/shared/models/series.dart';
 import 'package:mediarr_client/shared/models/subtitle_models.dart';
 import 'package:mediarr_client/shared/services/api_client.dart';
@@ -300,6 +301,38 @@ class FakeMediarrApiClient extends MediarrApiClient {
         .add((query: query, type: type, season: season, episode: episode));
     if (searchReleasesError != null) throw searchReleasesError!;
     return searchReleasesReturn;
+  }
+
+  // --- wanted / missing + auto search (API review item #1, 2026-12-19) ---
+
+  List<WantedItem> wantedReturn = const [];
+  int wantedTotalCount = 0;
+  Object? wantedError;
+  final List<({String? type, int page, int pageSize})> getWantedCalls = [];
+
+  @override
+  Future<WantedList> getWanted({String? type, int page = 1, int pageSize = 500}) async {
+    getWantedCalls.add((type: type, page: page, pageSize: pageSize));
+    if (wantedError != null) throw wantedError!;
+    return WantedList(items: wantedReturn, totalCount: wantedTotalCount);
+  }
+
+  final List<({int id, String type})> autoSearchCalls = [];
+  Object? autoSearchError;
+
+  @override
+  Future<void> autoSearchMedia({required int id, required String type}) async {
+    autoSearchCalls.add((id: id, type: type));
+    if (autoSearchError != null) throw autoSearchError!;
+  }
+
+  int searchAllWantedCount = 0;
+  Object? searchAllWantedError;
+
+  @override
+  Future<void> searchAllWanted() async {
+    searchAllWantedCount += 1;
+    if (searchAllWantedError != null) throw searchAllWantedError!;
   }
 
   // --- deleteSeries (Phase 4 Delete Series series-level action) ---

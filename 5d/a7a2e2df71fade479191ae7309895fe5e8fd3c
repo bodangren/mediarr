@@ -1,0 +1,1 @@
+Owner console #2: Downloads & activity screen (pause/resume/remove with keep-or-delete-files dialog, failed-import retry, real /api/torrents payload handling); removeTorrent(deleteData) + retryImport; tests.

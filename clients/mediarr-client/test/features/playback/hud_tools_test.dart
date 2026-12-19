@@ -88,6 +88,12 @@ void main() {
 
     expect(find.text('English · eng'), findsOneWidget);
     expect(find.text('Spanish · spa'), findsOneWidget);
+    // The picker owns the remote: the HUD (and its focusable controls) must unmount behind it,
+    // exactly like the subtitle picker. On the 1.4.16 TV check the dimmed HUD stayed in the tree.
+    expect(find.text('Restart'), findsNothing,
+        reason: 'The transport HUD must not render behind the audio picker.');
+    expect(find.text('Audio'), findsOneWidget,
+        reason: 'Only the picker title "Audio" remains; the HUD pill is unmounted.');
 
     // The active track holds focus; Down walks to Spanish, Select applies it.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);

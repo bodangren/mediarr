@@ -964,9 +964,13 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     final completedVisible = playbackState.status == PlaybackStatus.completed &&
         !upNextVisible &&
         !_adultPromptVisible &&
-        !_subtitlePickerVisible;
+        !_subtitlePickerVisible &&
+        !_audioPickerVisible;
+    // The audio picker must unmount the HUD like the subtitle picker does: on the 1.4.16 TV check
+    // the dimmed HUD (and its focusable controls) stayed in the tree behind the audio scrim.
     final modalOwnsRemote = _adultPromptVisible ||
         _subtitlePickerVisible ||
+        _audioPickerVisible ||
         upNextVisible ||
         completedVisible;
 

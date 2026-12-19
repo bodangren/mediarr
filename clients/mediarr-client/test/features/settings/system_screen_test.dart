@@ -158,6 +158,9 @@ void main() {
     expect(api.triggerJobCalls, isEmpty);
     expect(find.text('Run rss-sync now?'), findsNothing);
 
+    // Closing the dialog returns focus to the storage card at the top; scroll back down.
+    await tester.ensureVisible(find.text('rss-sync'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('rss-sync'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Run'));

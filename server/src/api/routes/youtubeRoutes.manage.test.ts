@@ -289,16 +289,20 @@ describe('YouTube management routes', () => {
   });
 
   it('keeps the backoff ladder for a non-format download failure', async () => {
-    const id = insertVideo(db, { title: 'Network flake', status: 'FAILED', attempts: 1 });
+    // 2026-12-20 (owner console #6): this case used 'Read timed out...', which f5c32f59 made a
+    // transient failure (retried in 30 min), and expected 6 h for attempts 2, but the ladder has
+    // been [30 min, 2 h, 6 h, 24 h] since the 2026-12-08 cap. A 403 is neither transient nor a
+    // format flake, so it still walks the ladder: attempts 1 -> 2 lands on the 2 h step.
+    const id = insertVideo(db, { title: 'Forbidden', status: 'FAILED', attempts: 1 });
     downloadRun.mockImplementation(async (_limit: number, videos: Array<{ id: number }>, store: {
       claim(id: number): Promise<void>;
       markFailed(id: number, error: string): Promise<void>;
     }) => {
       for (const video of videos) {
         await store.claim(video.id);
-        await store.markFailed(video.id, 'Read timed out after 10 retries');
+        await store.markFailed(video.id, 'HTTP Error 403: Forbidden');
       }
-      return { attempted: videos.length, downloaded: 0, failed: videos.map((video) => ({ id: video.id, error: 'timeout' })) };
+      return { attempted: videos.length, downloaded: 0, failed: videos.map((video) => ({ id: video.id, error: 'forbidden' })) };
     });
     const before = Date.now();
 
@@ -308,8 +312,8 @@ describe('YouTube management routes', () => {
     const row = db.select().from(schema.youtubeVideos).where(eq(schema.youtubeVideos.id, id)).get();
     expect(row).toMatchObject({ status: 'FAILED', attempts: 2 });
     const retryMs = (row?.retryAt as Date).getTime() - before;
-    expect(retryMs).toBeGreaterThan(5 * 60 * 60 * 1000);
-    expect(retryMs).toBeLessThan(7 * 60 * 60 * 1000);
+    expect(retryMs).toBeGreaterThan(1 * 60 * 60 * 1000);
+    expect(retryMs).toBeLessThan(3 * 60 * 60 * 1000);
   });
 
   it('removes a queued row but refuses to remove a playable file', async () => {
@@ -397,6 +401,46 @@ describe('YouTube management routes', () => {
     expect(candidates.json().data.candidates).toEqual([
       expect.objectContaining({ title: 'Watched candidate', channel: 'Chan', sizeBytes: 9 }),
     ]);
+  });
+
+  it('marks a video watched or unwatched explicitly (review #16)', async () => {
+    const id = insertVideo(db, { title: 'Toggle me', status: 'AVAILABLE' });
+
+    const watched = await app.inject({
+      method: 'POST',
+      url: `/api/youtube/videos/${id}/watched`,
+      payload: { watched: true },
+    });
+    expect(watched.statusCode).toBe(200);
+    expect(watched.json().data).toMatchObject({ id, isWatched: true });
+    expect(watched.json().data.watchedAt).not.toBeNull();
+    let row = db.select().from(schema.youtubeVideos).where(eq(schema.youtubeVideos.id, id)).get();
+    expect(row?.isWatched).toBe(true);
+    expect(row?.watchedAt).not.toBeNull();
+
+    const unwatched = await app.inject({
+      method: 'POST',
+      url: `/api/youtube/videos/${id}/watched`,
+      payload: { watched: false },
+    });
+    expect(unwatched.statusCode).toBe(200);
+    expect(unwatched.json().data).toMatchObject({ id, isWatched: false, watchedAt: null });
+    row = db.select().from(schema.youtubeVideos).where(eq(schema.youtubeVideos.id, id)).get();
+    expect(row?.isWatched).toBe(false);
+    expect(row?.watchedAt).toBeNull();
+
+    const invalidBody = await app.inject({
+      method: 'POST',
+      url: `/api/youtube/videos/${id}/watched`,
+      payload: {},
+    });
+    expect(invalidBody.statusCode).toBe(422);
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/youtube/videos/999999/watched',
+      payload: { watched: true },
+    });
+    expect(missing.statusCode).toBe(404);
   });
 
   it('exposes the downloaded path on library videos for an exact delete confirmation', async () => {

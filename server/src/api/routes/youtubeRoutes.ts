@@ -216,6 +216,35 @@ export function registerYoutubeRoutes(app: FastifyInstance, deps: ApiDependencie
     return sendSuccess(reply, { id, ...update });
   });
 
+  /**
+   * Explicit watched/unwatched toggle (owner console #6, review #16). The progress route can only
+   * mark a video watched once (monotonic, at the 90% threshold); the TV manage screen must be able
+   * to mark either state on demand.
+   */
+  app.post('/api/youtube/videos/:id/watched', async (request, reply) => {
+    const id = Number.parseInt(String((request.params as { id?: string }).id ?? ''), 10);
+    if (!Number.isInteger(id) || id <= 0) {
+      return reply.code(422).send({ ok: false, error: { code: 'INVALID_ID', message: 'id must be a positive integer' } });
+    }
+    const body = (request.body ?? {}) as { watched?: unknown };
+    if (typeof body.watched !== 'boolean') {
+      return reply.code(422).send({ ok: false, error: { code: 'INVALID_WATCHED', message: 'watched must be a boolean' } });
+    }
+    const row = (await drizzle
+      .select({ id: schema.youtubeVideos.id })
+      .from(schema.youtubeVideos)
+      .where(eq(schema.youtubeVideos.id, id))
+      .limit(1))[0];
+    if (!row) {
+      return reply.code(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Video not found' } });
+    }
+    const watchedAt = body.watched ? new Date() : null;
+    await drizzle.update(schema.youtubeVideos)
+      .set({ isWatched: body.watched, watchedAt })
+      .where(eq(schema.youtubeVideos.id, id));
+    return sendSuccess(reply, { id, isWatched: body.watched, watchedAt });
+  });
+
   /** Manual trigger for the hourly poll job (same function the scheduler calls). */
   app.post('/api/youtube/automation/poll', async (_request, reply) => {
     const receipt = await pollAllSubscriptions(drizzle, { configDir: process.env.CONFIG_DIR ?? '/config' });

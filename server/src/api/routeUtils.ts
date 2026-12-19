@@ -148,3 +148,28 @@ export function assertFound<T>(value: T | null | undefined, message: string): T 
 
   return value;
 }
+
+/**
+ * Sanitizes a wanted-subtitle-language list (owner console #3, 2026-12-19): trimmed, lower-cased
+ * and de-duplicated so `EN` and `en` cannot both appear. Shared by the TV-safe settings endpoints.
+ */
+export function normalizeWantedLanguages(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new ValidationError('wantedLanguages must be an array of language codes');
+  }
+  if (value.length > 20) {
+    throw new ValidationError('wantedLanguages can hold at most 20 languages');
+  }
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || item.trim().length === 0) {
+      throw new ValidationError('wantedLanguages must only contain non-empty strings');
+    }
+    const code = item.trim().toLowerCase();
+    if (!/^[a-z]{2,3}(-[a-z0-9]{2,8})?$/.test(code)) {
+      throw new ValidationError(`wantedLanguages entry '${item}' is not a language code`);
+    }
+    if (!out.includes(code)) out.push(code);
+  }
+  return out;
+}

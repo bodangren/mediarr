@@ -20,6 +20,7 @@ import '../models/subtitle_coverage.dart';
 import 'subtitle_search_path.dart';
 import '../models/search_result.dart';
 import '../models/wanted_item.dart';
+import '../models/tv_settings.dart';
 import '../models/series.dart';
 import '../models/subtitle_models.dart';
 import 'api_config.dart';
@@ -368,26 +369,78 @@ class TorrentItem {
   final int? episodeId;
   final int? movieId;
 
-  bool get isDownloading => status == 'downloading' || status == 'Downloading';
-  bool get isPaused => status == 'paused' || status == 'Paused';
-  bool get isSeeding => status == 'seeding' || status == 'Seeding';
-  bool get isCompleted => progress >= 100 || status == 'completed' || status == 'Completed';
+  bool get isDownloading =>
+      status.toLowerCase() == 'downloading' || status.toLowerCase() == 'queued';
+  bool get isPaused => status.toLowerCase() == 'paused';
+  bool get isSeeding => status.toLowerCase() == 'seeding';
+  bool get isCompleted => percent >= 99.9 || status.toLowerCase() == 'completed';
 
-  String get formattedSize {
-    if (size < 1024) return '$size B';
-    if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    if (size < 1024 * 1024 * 1024) {
-      return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  /// The server stores progress as a 0..1 fraction (WebTorrent); the TV shows a percentage.
+  /// Real rows can also arrive as a whole number (older clients/tests); both are accepted.
+  double get percent {
+    if (progress <= 1.0001) return (progress * 100).clamp(0.0, 100.0);
+    return progress.clamp(0.0, 100.0);
   }
 
-  String get formattedSpeed {
-    if (downloadSpeed < 1024) return '$downloadSpeed B/s';
-    if (downloadSpeed < 1024 * 1024) {
-      return '${(downloadSpeed / 1024).toStringAsFixed(1)} KB/s';
+  /// Row title: the real torrent name, or a short hash when the engine stored `Unknown`.
+  String get displayName {
+    final trimmed = name.trim();
+    if (trimmed.isNotEmpty && trimmed.toLowerCase() != 'unknown') return trimmed;
+    final short = infoHash.length > 8 ? infoHash.substring(0, 8) : infoHash;
+    return 'Download $short';
+  }
+
+  String get formattedSize => _formatBytes(size);
+  String get formattedDownloaded => _formatBytes(downloaded ?? 0);
+  String get formattedSpeed => _formatSpeed(downloadSpeed);
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     }
-    return '${(downloadSpeed / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  static String _formatSpeed(int bytesPerSecond) {
+    if (bytesPerSecond < 1024) return '$bytesPerSecond B/s';
+    if (bytesPerSecond < 1024 * 1024) {
+      return '${(bytesPerSecond / 1024).toStringAsFixed(1)} KB/s';
+    }
+    return '${(bytesPerSecond / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
+  static int? _asIntOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  static double? _asDoubleOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  static DateTime? _asDate(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return DateTime.tryParse(value);
+    if (value is num) {
+      final ms = value.abs() < 100000000000 ? value.toInt() * 1000 : value.toInt();
+      return DateTime.fromMillisecondsSinceEpoch(ms);
+    }
+    return null;
   }
 
   String get formattedEta {
@@ -398,25 +451,29 @@ class TorrentItem {
     return '${seconds ~/ 3600}h ${(seconds % 3600) ~/ 60}m';
   }
 
+  /// The server serializes byte counts as strings (BigInt-safe), speeds as floats and dates as
+  /// ISO strings; this factory accepts both numeric and string forms (real `/api/torrents` payload
+  /// verified on the TV 2026-12-19: size "0", downloaded "3194678753", downloadSpeed 552.8,
+  /// progress 1.0).
   factory TorrentItem.fromJson(Map<String, dynamic> json) {
     return TorrentItem(
       infoHash: json['infoHash'] as String? ?? '',
       name: json['name'] as String? ?? '',
       status: json['status'] as String? ?? 'unknown',
-      progress: (json['progress'] as num?)?.toDouble() ?? 0,
-      downloadSpeed: json['downloadSpeed'] as int? ?? 0,
-      uploadSpeed: json['uploadSpeed'] as int? ?? 0,
-      size: json['size'] as int? ?? 0,
-      eta: json['eta'] as int?,
-      downloaded: json['downloaded'] as int?,
-      uploaded: json['uploaded'] as int?,
-      ratio: (json['ratio'] as num?)?.toDouble(),
-      added: json['added'] != null ? DateTime.tryParse(json['added'] as String) : null,
-      completedAt: json['completedAt'] != null ? DateTime.tryParse(json['completedAt'] as String) : null,
+      progress: _asDoubleOrNull(json['progress']) ?? 0,
+      downloadSpeed: _asInt(json['downloadSpeed']),
+      uploadSpeed: _asInt(json['uploadSpeed']),
+      size: _asInt(json['size']),
+      eta: _asIntOrNull(json['eta']),
+      downloaded: _asIntOrNull(json['downloaded']),
+      uploaded: _asIntOrNull(json['uploaded']),
+      ratio: _asDoubleOrNull(json['ratio']),
+      added: _asDate(json['added']),
+      completedAt: _asDate(json['completedAt']),
       path: json['path'] as String?,
       magnetUrl: json['magnetUrl'] as String?,
-      episodeId: json['episodeId'] as int?,
-      movieId: json['movieId'] as int?,
+      episodeId: _asIntOrNull(json['episodeId']),
+      movieId: _asIntOrNull(json['movieId']),
     );
   }
 }
@@ -1404,6 +1461,47 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
   /// Trigger the background search for every wanted movie/episode.
   Future<void> searchAllWanted() async {
     await _dio.post('/api/wanted/search-all');
+  }
+
+  /// TV-safe client settings (owner console #3, 2026-12-19): the server's redacted projection
+  /// (wantedLanguages, torrentLimits, streaming, mediaManagement, schedulerIntervals, logging) —
+  /// never apiKeys/security/host.
+  Future<TvSettings> getClientSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/settings/client');
+    final data = _unwrap(response.data);
+    return TvSettings.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Patch the TV-safe settings subset; the server validates strictly and returns the redacted
+  /// projection. A torrentLimits speed-limit change is applied to the running torrent manager.
+  Future<TvSettings> patchClientSettings(Map<String, dynamic> patch) async {
+    final response =
+        await _dio.patch<Map<String, dynamic>>('/api/settings/client', data: patch);
+    final data = _unwrap(response.data);
+    return TvSettings.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Subtitle settings for the TV: wanted-language priority + provider statuses (never keys).
+  Future<SubtitleSettings> getSubtitleSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/settings/subtitles');
+    final data = _unwrap(response.data);
+    return SubtitleSettings.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// Update wanted languages and/or provider keys (write-only: null clears a key). Returns the
+  /// redacted view, never the keys.
+  Future<SubtitleSettings> putSubtitleSettings({
+    List<String>? wantedLanguages,
+    Map<String, String?>? providers,
+  }) async {
+    final body = <String, dynamic>{
+      if (wantedLanguages != null) 'wantedLanguages': wantedLanguages,
+      if (providers != null) 'providers': providers,
+    };
+    final response =
+        await _dio.put<Map<String, dynamic>>('/api/settings/subtitles', data: body);
+    final data = _unwrap(response.data);
+    return SubtitleSettings.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   /// Owner request 2026-11-28: request the missing parts of a collection from the TV. The server

@@ -10,6 +10,8 @@ import '../../core/theme/mediarr_theme.dart';
 import '../../core/widgets/netflix_scaffold.dart';
 import '../library/wanted_missing_screen.dart';
 import '../activity/downloads_activity_screen.dart';
+import 'download_playback_settings_screen.dart';
+import 'subtitle_settings_screen.dart';
 import '../../features/playback/playback_queue.dart';
 import '../../shared/services/api_client.dart';
 import '../../shared/utils/async_value_ext.dart';
@@ -209,6 +211,82 @@ class SettingsScreen extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 'Downloads & activity',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(Icons.chevron_right,
+                                color: MediarrColors.textSecondary, size: 26),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const SubtitleSettingsScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.subtitles_outlined,
+                                color: MediarrColors.textPrimary, size: 24),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Subtitles',
+                                style: TextStyle(
+                                  color: MediarrColors.textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Icon(Icons.chevron_right,
+                                color: MediarrColors.textSecondary, size: 26),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FocusableAction(
+                      variant: FocusableActionVariant.button,
+                      borderRadius: 8,
+                      onSelect: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const DownloadPlaybackSettingsScreen(),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        decoration: BoxDecoration(
+                          color: MediarrColors.surfaceCard,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: MediarrColors.borderSubtle),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.speed,
+                                color: MediarrColors.textPrimary, size: 24),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Downloads & playback',
                                 style: TextStyle(
                                   color: MediarrColors.textPrimary,
                                   fontSize: 18,

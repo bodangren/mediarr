@@ -14,7 +14,7 @@ TorrentItem _torrent({
   String infoHash = 'h1',
   String name = 'Big Buck Bunny 1080p',
   String status = 'downloading',
-  double progress = 42,
+  double progress = 0.42,
   int downloadSpeed = 2 * 1024 * 1024,
   int size = 1500000000,
   int? eta = 300,
@@ -47,6 +47,37 @@ ActivityEvent _event({
 
 void main() {
   late FakeMediarrApiClient api;
+
+  test('TorrentItem.fromJson accepts the real /api/torrents payload shape', () {
+    // Wire shape verified 2026-12-19: byte counts are strings, speeds are floats,
+    // progress is a 0..1 fraction, and the engine may store the name as "Unknown".
+    final torrent = TorrentItem.fromJson(const {
+      'infoHash': '33623bcfa56d7ef927300f4a3f08f68527857572',
+      'name': 'Unknown',
+      'status': 'seeding',
+      'progress': 1.0,
+      'downloadSpeed': 552.8,
+      'uploadSpeed': 198.4,
+      'size': '0',
+      'downloaded': '3194678753',
+      'uploaded': '1444697042',
+      'eta': 0,
+      'path': '/run/media/daniel-bo/4TB/downloads/complete',
+      'completedAt': '2026-12-18T22:26:35.000Z',
+    });
+
+    expect(torrent.infoHash, '33623bcfa56d7ef927300f4a3f08f68527857572');
+    expect(torrent.size, 0);
+    expect(torrent.downloaded, 3194678753);
+    expect(torrent.downloadSpeed, 553);
+    expect(torrent.uploadSpeed, 198);
+    expect(torrent.percent, 100.0);
+    expect(torrent.displayName, 'Download 33623bcf');
+    expect(torrent.formattedDownloaded, '2.98 GB');
+    expect(torrent.isSeeding, isTrue);
+    expect(torrent.isCompleted, isTrue);
+    expect(torrent.completedAt, DateTime.utc(2026, 12, 18, 22, 26, 35));
+  });
 
   setUp(() {
     api = FakeMediarrApiClient();
@@ -92,6 +123,30 @@ void main() {
     expect(find.text('Retry import'), findsOneWidget,
         reason: 'Only a failed IMPORT_FAILED event can be retried (the server rejects others).');
     expect(api.getActivityCalls.single.pageSize, 25);
+  });
+
+  testWidgets('real payload shapes parse: string byte counts, float speeds, fraction progress',
+      (tester) async {
+    api.torrentsReturn = [
+      TorrentItem(
+        infoHash: '33623bcfa56d7ef927300f4a3f08f68527857572',
+        name: 'Unknown',
+        status: 'seeding',
+        progress: 1.0,
+        downloadSpeed: 553,
+        uploadSpeed: 198,
+        size: 0,
+        downloaded: 3194678753,
+        eta: 0,
+      ),
+    ];
+    await pumpScreen(tester);
+
+    expect(find.text('Download 33623bcf'), findsOneWidget,
+        reason: 'An Unknown engine name falls back to a short hash instead of "Unknown".');
+    expect(find.textContaining('Seeding · 100%'), findsOneWidget);
+    expect(find.textContaining('2.98 GB'), findsOneWidget,
+        reason: 'size 0 falls back to the downloaded bytes.');
   });
 
   testWidgets('Pause pauses the focused download and reloads', (tester) async {

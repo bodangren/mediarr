@@ -9,6 +9,7 @@ import 'package:mediarr_client/shared/models/youtube_video.dart';
 import 'package:mediarr_client/shared/models/music.dart';
 import 'package:mediarr_client/shared/models/search_result.dart';
 import 'package:mediarr_client/shared/models/wanted_item.dart';
+import 'package:mediarr_client/shared/models/tv_settings.dart';
 import 'package:mediarr_client/shared/models/series.dart';
 import 'package:mediarr_client/shared/models/subtitle_models.dart';
 import 'package:mediarr_client/shared/services/api_client.dart';
@@ -411,6 +412,100 @@ class FakeMediarrApiClient extends MediarrApiClient {
   Future<void> retryImport(int activityId) async {
     retryImportCalls.add(activityId);
     if (retryImportError != null) throw retryImportError!;
+  }
+
+  // --- TV-safe settings (owner console #3, 2026-12-19) ---
+
+  TvSettings clientSettingsReturn = const TvSettings();
+  Object? clientSettingsError;
+  Object? patchClientSettingsError;
+  int getClientSettingsCalls = 0;
+  final List<Map<String, dynamic>> patchClientSettingsCalls = [];
+
+  @override
+  Future<TvSettings> getClientSettings() async {
+    getClientSettingsCalls += 1;
+    if (clientSettingsError != null) throw clientSettingsError!;
+    return clientSettingsReturn;
+  }
+
+  @override
+  Future<TvSettings> patchClientSettings(Map<String, dynamic> patch) async {
+    patchClientSettingsCalls.add(patch);
+    if (patchClientSettingsError != null) throw patchClientSettingsError!;
+    // Simulate the server: merge the section objects and return the redacted projection.
+    final limits = clientSettingsReturn.torrentLimits;
+    final mergedLimits = <String, dynamic>{
+      'maxActiveDownloads': limits.maxActiveDownloads,
+      'maxActiveSeeds': limits.maxActiveSeeds,
+      'globalDownloadLimitKbps': limits.globalDownloadLimitKbps,
+      'globalUploadLimitKbps': limits.globalUploadLimitKbps,
+      'seedRatioLimit': limits.seedRatioLimit,
+      'seedTimeLimitMinutes': limits.seedTimeLimitMinutes,
+      'seedLimitAction': limits.seedLimitAction,
+      ...?((patch['torrentLimits'] as Map?)?.map((k, v) => MapEntry(k.toString(), v))),
+    };
+    final streaming = <String, dynamic>{
+      'watchedThreshold': clientSettingsReturn.streaming.watchedThreshold,
+      'discoveryEnabled': clientSettingsReturn.streaming.discoveryEnabled,
+      ...?((patch['streaming'] as Map?)?.map((k, v) => MapEntry(k.toString(), v))),
+    };
+    clientSettingsReturn = TvSettings(
+      wantedLanguages: (patch['wantedLanguages'] as List?)?.cast<String>() ??
+          clientSettingsReturn.wantedLanguages,
+      torrentLimits: TvTorrentLimits.fromJson(mergedLimits),
+      streaming: TvStreaming.fromJson(streaming),
+    );
+    return clientSettingsReturn;
+  }
+
+  SubtitleSettings subtitleSettingsReturn = const SubtitleSettings();
+  Object? subtitleSettingsError;
+  Object? putSubtitleSettingsError;
+  int getSubtitleSettingsCalls = 0;
+  final List<Map<String, dynamic>> putSubtitleSettingsCalls = [];
+
+  @override
+  Future<SubtitleSettings> getSubtitleSettings() async {
+    getSubtitleSettingsCalls += 1;
+    if (subtitleSettingsError != null) throw subtitleSettingsError!;
+    return subtitleSettingsReturn;
+  }
+
+  @override
+  Future<SubtitleSettings> putSubtitleSettings({
+    List<String>? wantedLanguages,
+    Map<String, String?>? providers,
+  }) async {
+    putSubtitleSettingsCalls.add({
+      if (wantedLanguages != null) 'wantedLanguages': wantedLanguages,
+      if (providers != null) 'providers': providers,
+    });
+    if (putSubtitleSettingsError != null) throw putSubtitleSettingsError!;
+    final nextProviders = subtitleSettingsReturn.providers.map((p) {
+      final provided = providers != null && providers.containsKey(p.id);
+      if (!provided) return p;
+      final value = providers[p.id];
+      final configured = value != null && value.isNotEmpty;
+      return SubtitleProviderStatus(
+        id: p.id,
+        name: p.name,
+        available: p.available,
+        configured: configured,
+        status: !p.available
+            ? 'unavailable'
+            : configured
+                ? 'active'
+                : 'disabled',
+        unavailableReason: p.unavailableReason,
+      );
+    }).toList();
+    subtitleSettingsReturn = SubtitleSettings(
+      wantedLanguages:
+          List.of(wantedLanguages ?? subtitleSettingsReturn.wantedLanguages),
+      providers: nextProviders,
+    );
+    return subtitleSettingsReturn;
   }
 
   // --- deleteSeries (Phase 4 Delete Series series-level action) ---

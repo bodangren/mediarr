@@ -11,7 +11,7 @@ import {
   sendPaginatedSuccess,
   sendSuccess,
 } from '../contracts';
-import { parseIdParam } from '../routeUtils';
+import { normalizeWantedLanguages, parseIdParam } from '../routeUtils';
 import type { ApiDependencies } from '../types';
 import { ALLOWED_SUBTITLE_EXTENSIONS } from '../../services/providers/providerUtils';
 import { subtitleUploadInputSchema } from '../../contracts/subtitle';
@@ -154,6 +154,54 @@ async function orderByViewingPriority<T extends { addedAt: Date | null }>(
     if (!original) return [];
     return [{ ...original, priority: { bucket: entry.priority.bucket, rank: entry.priority.rank } }];
   });
+}
+
+
+interface SubtitleProviderSettingsView {
+  id: string;
+  name: string;
+  available: boolean;
+  configured: boolean;
+  status: 'active' | 'disabled' | 'unavailable';
+  unavailableReason: string | null;
+}
+
+/**
+ * TV-safe subtitle settings view (owner console #3, 2026-12-19): wanted languages + provider
+ * status. Never includes API keys — unlike GET /api/subtitles/providers, which echoes them (audit
+ * F-05; not changed in this program).
+ */
+function buildSubtitleSettingsView(
+  deps: ApiDependencies,
+  settings: unknown,
+): { wantedLanguages: string[]; providers: SubtitleProviderSettingsView[] } {
+  const root = (settings ?? {}) as Record<string, unknown>;
+  const apiKeys = (root.apiKeys ?? {}) as Record<string, unknown>;
+  const factory = deps.subtitleProviderFactory;
+  const names = factory?.getProviderNames ? factory.getProviderNames() : [];
+  const providers: SubtitleProviderSettingsView[] = names.map(name => {
+    const id = normalizeProviderId(name);
+    const keyName = providerCredentialKey(id);
+    const configuredValue = keyName && typeof apiKeys[keyName] === 'string'
+      ? (apiKeys[keyName] as string).trim()
+      : '';
+    const available = factory?.isProviderAvailable ? factory.isProviderAvailable(name) : false;
+    const configured = id === 'embedded' ? true : configuredValue.length > 0;
+    return {
+      id,
+      name: formatProviderName(id),
+      available,
+      configured,
+      status: !available ? 'unavailable' : configured ? 'active' : 'disabled',
+      unavailableReason: factory?.getProviderUnavailableReason
+        ? factory.getProviderUnavailableReason(name)
+        : null,
+    };
+  });
+  const wantedLanguages = Array.isArray(root.wantedLanguages)
+    ? root.wantedLanguages.filter((value): value is string => typeof value === 'string')
+    : [];
+  return { wantedLanguages, providers };
 }
 
 export function registerSubtitleRoutes(
@@ -1678,5 +1726,73 @@ export function registerSubtitleRoutes(
     const variantIds = episodeIds.length > 0 ? await mediaVariantIds({ episodeId: { in: episodeIds } }) : [];
     const result = await queueSubtitleRequest({ mediaType: 'SEASON', seriesId, seasonNumber, variantIds });
     return queuedReply(reply, result);
+  });
+
+  // --- TV-safe subtitle settings (owner console #3, 2026-12-19) --------------------------------
+  // GET/PUT /api/settings/subtitles: wanted-language priority and provider status/keys. Keys are
+  // write-only here (never echoed); the SPA's provider endpoint keeps its existing shape.
+
+  app.get('/api/settings/subtitles', async (_request, reply) => {
+    if (!deps.settingsService?.get) {
+      throw new ValidationError('Settings service is not configured');
+    }
+    return sendSuccess(reply, buildSubtitleSettingsView(deps, await deps.settingsService.get()));
+  });
+
+  app.put('/api/settings/subtitles', async (request, reply) => {
+    if (!deps.settingsService?.get || !deps.settingsService?.update) {
+      throw new ValidationError('Settings service is not configured');
+    }
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    for (const key of Object.keys(body)) {
+      if (key !== 'wantedLanguages' && key !== 'providers') {
+        throw new ValidationError(`'${key}' cannot be changed from the subtitle settings endpoint`);
+      }
+    }
+    const patch: Record<string, unknown> = {};
+    if (body.wantedLanguages !== undefined) {
+      patch.wantedLanguages = normalizeWantedLanguages(body.wantedLanguages);
+    }
+    if (body.providers !== undefined) {
+      if (!body.providers || typeof body.providers !== 'object' || Array.isArray(body.providers)) {
+        throw new ValidationError('providers must be an object keyed by provider id');
+      }
+      if (!deps.subtitleProviderFactory?.getProviderNames) {
+        throw new ValidationError('Subtitle provider dependencies are not configured');
+      }
+      const names = deps.subtitleProviderFactory.getProviderNames();
+      const apiKeyPatch: Record<string, string | null> = {};
+      for (const [rawId, rawValue] of Object.entries(body.providers as Record<string, unknown>)) {
+        const id = normalizeProviderId(rawId);
+        if (!names.includes(id)) {
+          throw new ValidationError(`Subtitle provider '${rawId}' not found`);
+        }
+        if (id === 'embedded') {
+          throw new ValidationError('The embedded subtitle provider has no key to set');
+        }
+        const keyName = providerCredentialKey(id);
+        if (!keyName) {
+          throw new ValidationError(`Subtitle provider '${id}' does not support credential updates`);
+        }
+        if (rawValue === null || rawValue === '') {
+          apiKeyPatch[keyName] = null;
+          continue;
+        }
+        if (typeof rawValue !== 'string' || rawValue.trim().length === 0) {
+          throw new ValidationError(`Provider '${id}' key must be a non-empty string or null`);
+        }
+        if (rawValue.trim().length > 512) {
+          throw new ValidationError(`Provider '${id}' key is too long`);
+        }
+        apiKeyPatch[keyName] = rawValue.trim();
+      }
+      if (Object.keys(apiKeyPatch).length > 0) {
+        patch.apiKeys = apiKeyPatch;
+      }
+    }
+    const updated = Object.keys(patch).length > 0
+      ? await deps.settingsService.update(patch as any)
+      : await deps.settingsService.get();
+    return sendSuccess(reply, buildSubtitleSettingsView(deps, updated));
   });
 }

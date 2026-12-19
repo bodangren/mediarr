@@ -83,7 +83,9 @@ export function registerReleaseRoutes(
         properties: {
           query: { type: 'string' },
           type: { type: 'string', enum: ['generic', 'tvsearch', 'movie', 'music', 'book'] },
-          season: { type: 'number', minimum: 1 },
+          // Season 0 = specials (S00E01 …). The TV Wanted list includes them, and the search
+          // service passes season/episode straight through to the indexer query.
+          season: { type: 'number', minimum: 0 },
           episode: { type: 'number', minimum: 1 },
           tvdbId: { type: 'number' },
           imdbId: { type: 'string' },

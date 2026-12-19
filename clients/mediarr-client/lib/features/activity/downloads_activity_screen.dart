@@ -454,15 +454,23 @@ class _DownloadsActivityScreenState
   }
 
   Widget _torrentRow(TorrentItem torrent, {required bool focusPause}) {
-    final pct = torrent.progress.clamp(0.0, 100.0) / 100.0;
+    final pct = torrent.percent / 100;
     final status = torrent.isPaused
         ? 'Paused'
         : torrent.isSeeding
             ? 'Seeding'
             : torrent.isCompleted
                 ? 'Completed'
-                : 'Downloading';
-    final meta = StringBuffer('$status · ${(torrent.progress).round()}% · ${torrent.formattedSize}');
+                : torrent.status.toLowerCase() == 'queued'
+                    ? 'Queued'
+                    : 'Downloading';
+    // The engine stores `size` 0 for some rows; show the downloaded bytes instead of "0 B".
+    final sizeText = torrent.size > 0
+        ? torrent.formattedSize
+        : (torrent.downloaded != null && torrent.downloaded! > 0
+            ? torrent.formattedDownloaded
+            : 'size unknown');
+    final meta = StringBuffer('$status · ${torrent.percent.round()}% · $sizeText');
     if (torrent.isDownloading) {
       meta.write(' · ${torrent.formattedSpeed}');
       if (torrent.eta != null && torrent.eta! > 0) {
@@ -484,7 +492,7 @@ class _DownloadsActivityScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  torrent.name,
+                  torrent.displayName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

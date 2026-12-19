@@ -1,0 +1,1 @@
+HUD round 3 phase 2 TV verification (fix_tv_playback_hud_round3_20261219): 1.4.16/174 (816df8d8) Audio picker + Restart + YouTube Resume; 1.4.17/175 (b1354f6d) unmounts the HUD behind the audio picker (found on 1.4.16). 700 tests + analyze clean; device-verified resume (DB 154→158, HUD 03:23), picker list (Track 1/Track 2/eng), Restart (DB 0, HUD 00:00), HUD-return after Back.

@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors/domainErrors';
 import {
@@ -9,6 +11,7 @@ import {
 } from '../contracts';
 import { parseDate, parseIdParam } from '../routeUtils';
 import { classifyActivityEventType } from '../../services/activityEventClassifier';
+import { getDiskSpaceForPath } from './dashboardRoutes';
 import type { ApiDependencies } from '../types';
 import type { ApiEventHub } from '../eventHub';
 import type { TaskExecutionRecord } from '../../repositories/TaskExecutionsRepository';
@@ -663,5 +666,81 @@ export function registerSystemRoutes(
     reply.header('Content-Type', 'application/json');
     reply.header('Content-Disposition', 'attachment; filename="system-events.json"');
     return reply.send(JSON.stringify(buildSuccessEnvelope(filtered), null, 2));
+  });
+
+  // --- Owner console #5 (2026-12-19): storage breakdown for every library root + DB + backups.
+  // The existing /api/dashboard/disk-space covered only Movies and TV; the owner could not see
+  // where music, YouTube, adult, downloads, the database or the backups live.
+  app.get('/api/system/storage', async (_request, reply) => {
+    if (!deps.settingsService?.get) {
+      throw new ValidationError('Settings service is not configured');
+    }
+    const settings = await deps.settingsService.get();
+    const mediaManagement = ((settings as any).mediaManagement ?? {}) as Record<string, unknown>;
+    const torrentLimits = ((settings as any).torrentLimits ?? {}) as Record<string, unknown>;
+
+    const candidates: Array<{ label: string; path: string }> = [];
+    const push = (label: string, value: unknown) => {
+      if (typeof value === 'string' && value.trim().length > 0) {
+        candidates.push({ label, path: value.trim() });
+      }
+    };
+    push('Movies', mediaManagement.movieRootFolder);
+    push('TV Shows', mediaManagement.tvRootFolder);
+    push('Adult', mediaManagement.adultRootFolder);
+    push('Music', process.env.MUSIC_DIR ?? '/data/Music');
+    push('YouTube', process.env.YOUTUBE_DIR ?? '/data/Youtube');
+    push('Downloads', torrentLimits.completeDirectory);
+    push('Incomplete downloads', torrentLimits.incompleteDirectory);
+
+    // The same directory configured twice (e.g. Downloads == Incomplete downloads) is listed once.
+    const seen = new Set<string>();
+    const unique = candidates.filter(candidate => {
+      const key = path.resolve(candidate.path);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    const roots = await Promise.all(unique.map(async root => {
+      const info = await getDiskSpaceForPath(root.path);
+      return {
+        label: root.label,
+        path: root.path,
+        exists: info != null,
+        total: info?.total ?? null,
+        free: info?.free ?? null,
+        usedPercent: info?.usedPercent ?? null,
+      };
+    }));
+
+    const dbPath = (process.env.DATABASE_URL ?? '/config/mediarr.db')
+      .replace(/^file:/, '')
+      .replace(/\?.*$/, '');
+    let dbSizeBytes: number | null = null;
+    try {
+      const stat = await fs.stat(dbPath);
+      if (stat.isFile()) dbSizeBytes = stat.size;
+    } catch {
+      dbSizeBytes = null;
+    }
+
+    let backupEntries: Array<{ path?: string | null; size?: number | null }> = [];
+    try {
+      backupEntries = deps.backupService?.list ? await deps.backupService.list() : [];
+    } catch {
+      backupEntries = [];
+    }
+    const backupPaths = backupEntries
+      .map(entry => entry.path)
+      .filter((value): value is string => typeof value === 'string' && value.length > 0);
+    const backupsDir = backupPaths.length > 0 ? path.dirname(backupPaths[0]!) : '/config/backups';
+    const backupsSizeBytes = backupEntries.reduce((sum, entry) => sum + (Number(entry.size) || 0), 0);
+
+    return sendSuccess(reply, {
+      roots,
+      db: { path: dbPath, sizeBytes: dbSizeBytes },
+      backups: { dir: backupsDir, count: backupEntries.length, sizeBytes: backupsSizeBytes },
+    });
   });
 }

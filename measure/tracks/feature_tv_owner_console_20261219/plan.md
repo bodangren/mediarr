@@ -13,10 +13,14 @@ Version train continues from 1.4.17 / 175.
       `WantedMissingScreen` (list of missing movies/episodes, Find releases + Auto search, Search
       all, Back) reached from a new **Manage** section in Settings. No backend change needed (all
       routes exist).
-- [~] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
-      analyze — 88dee9f2 (tests); full suite running
-- [ ] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
+- [x] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
+      analyze — ed758b34
+      New release_picker_test / wanted_missing_test (10 tests), movie-detail Search-upgrades test
+      now expects the picker, settings review expects the Manage section. Full suite **710
+      passed**, analyze clean.
+- [~] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
       grabs on the TV), HOME re-assert — TBD
+      Build started 16:33; the owner is watching Supernatural S02E06 (1673) — install waits for idle.
 
 ## Phase 2 — #2 Downloads & Activity [checkpoint: TBD]
 

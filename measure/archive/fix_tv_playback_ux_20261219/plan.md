@@ -53,11 +53,23 @@ Spec: [spec.md](./spec.md). Review: [device-20261107/playback-ux-flow-review-202
       New in Episodes row and asserts the fetched series + queue `[102, 103]` (skipping missing
       S01E04). 215 tests green in the playback/home-queue/library run; `flutter analyze`: clean.
 
-## Phase 4 — Verify and ship [checkpoint: TBD]
+## Phase 4 — Verify and ship [checkpoint: 06b2ddd5]
 
-- [~] Task: Full `flutter test --no-pub` + `flutter analyze --no-pub`; build/publish/install APK 1.4.12/170; HOME re-assert; TV verification of Back/Stop/seek/focus
-      The owner started watching episode 1663 on 1.4.11 at ~07:15 while the targeted tests ran;
-      only `playback-frames` smoke records were logged (no errors). The full suite, release build
-      and install wait for confirmed idle (`playing:false` twice, 5 s apart) so the owner's
-      playback is not disturbed.
-- [ ] Task: Archive this track and update `measure/tracks.md`
+- [x] Task: Full `flutter test --no-pub` + `flutter analyze --no-pub`; build/publish/install APK 1.4.13/171; HOME re-assert; TV verification of Back/Stop/seek/focus — 06b2ddd5
+      Full suite **691 passed**; analyze clean. **1.4.12/170** built 08:08, published 08:09,
+      installed 08:10 in an idle window; the device Back test found one remote press is delivered
+      **twice** (goBack key + Android route pop), so with the HUD visible it hid and then exited —
+      the old toggle hid then re-showed, which is the owner's original "Back doesn't hide the HUD"
+      report. Fixed in `579b3e37`: one `_handleBackPress()` for both paths with a 250 ms lock;
+      tests pin key+pop and pop+key as one step. **1.4.13/171** built 08:29, published 08:30,
+      installed 08:31 (idle ×2), HOME re-asserted, versionName 1.4.13 / code 171, HOME default.
+      Device checks on 1.4.13: HUD with Stop in the transport row and no Back arrow; Up focuses
+      the seek bar; hidden-HUD seek shows `+10s · 00:27` and the hint `press Back to exit`; Back
+      with the HUD visible hides only (`playing:true`); the next Back exits (`playing:false`).
+      Evidence: `device-20261107/tv-verify-1.4.13-playback-ux.md`, captures in
+      `device-20261107/screenshots/after-1.4.12/` (intermediate discovery) and `after-1.4.13/`,
+      commit `06b2ddd5`. Not separately captured on device: Select-on-Stop (the YouTube screen had
+      scrolled; widget tests cover it) and the reconnect/error path (tests).
+- [x] Task: Archive this track and update `measure/tracks.md` — 06b2ddd5
+      Archived to `measure/archive/fix_tv_playback_ux_20261219/`; `metadata.json` written;
+      registry line ARCHIVED 2026-12-19.

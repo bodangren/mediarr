@@ -54,6 +54,9 @@ No server change is needed: the episode library feed already returns `seriesId`
 - Queue: missing episodes are skipped; Home episode starts get a queue; `LibraryItem.seriesId` is
   parsed.
 - `flutter test --no-pub` (full) and `flutter analyze --no-pub` clean.
-- APK **1.4.12 / 170** built, published, installed in an idle window with HOME re-asserted, and
-  the HUD verified on the TV (Back hidden exit / Back visible hide / Stop / seek bar / focus
-  traversal), then this track archived.
+- APK built, published and installed in an idle window with HOME re-asserted, and the HUD verified
+  on the TV (Back hidden exit / Back visible hide / Stop / seek bar / focus traversal).
+  **Supersession:** the first build **1.4.12 / 170** was installed and tested on the TV; the device
+  test found that one remote Back press is delivered twice (goBack key + Android route pop), so a
+  visible HUD was hidden and then exited. `579b3e37` collapses the pair with a 250 ms lock; the
+  shipped build is **1.4.13 / 171**.

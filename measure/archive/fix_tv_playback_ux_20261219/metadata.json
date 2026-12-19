@@ -1,0 +1,13 @@
+{
+  "track": "fix_tv_playback_ux_20261219",
+  "title": "TV playback UX / HUD — Back, Stop, seek, queue (1.4.13)",
+  "phases": 4,
+  "actual_tasks": 8,
+  "completed_tasks": 8,
+  "checkpoints": ["ffed6758", "ffed6758", "ffed6758", "06b2ddd5"],
+  "commits": ["ffed6758", "e55d7219", "579b3e37", "06b2ddd5"],
+  "screenshots": ["device-20261107/screenshots/after-1.4.13/", "device-20261107/screenshots/after-1.4.12/"],
+  "verification": "device-20261107/tv-verify-1.4.13-playback-ux.md",
+  "client_builds": ["1.4.12 / 170 (sha256 aa96af8c…, intermediate)", "1.4.13 / 171 (sha256 39bd4703…)"],
+  "archived_at": "2026-12-19"
+}

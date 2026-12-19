@@ -67,7 +67,7 @@ Version train continues from 1.4.17 / 175.
       providers active, three Set key rows + Embedded unavailable; Downloads & playback values).
       Finding: no subtitle provider key configured (0/4) — owner action.
 
-## Phase 4 — #4 Library management + missing library routes [checkpoint: TBD]
+## Phase 4 — #4 Library management + missing library routes [checkpoint: 686aae6a]
 
 - [x] Task: Backend parity routes: library rescan/file/link-movie + movie/series rematch — f999a0c8
       SPA Rescan/Delete-duplicate/Add-link shapes; safe path allowlists; vitest + tsc.
@@ -82,7 +82,8 @@ Version train continues from 1.4.17 / 175.
       `syncSeriesEpisodesFromMetadata`, shared with the series rescan). Tests: libraryRoutes.test
       + rematchRoutes.test (19) + existing rescan tests = 39 pass; tsc clean. Metadata search
       reuses the existing `GET /api/search` (TVDB/TMDB live: 200 with candidates).
-- [~] Task: TV detail Manage: monitor/unmonitor, Rescan, Fix match, Delete-with-files — f999a0c8
+- [x] Task: TV detail Manage: monitor/unmonitor, Rescan, Fix match, Delete-with-files — 5713b2ef
+      (code f999a0c8; 'current title' year fix 5713b2ef; build/verify evidence 686aae6a.)
       In-TV confirmation defaults to Keep/Cancel; deleteMovie/deleteSeries pass `deleteFiles`;
       tests + build/install + TV verify.
       Code + tests done: api_client deleteFiles/monitored/rescan/rematch; ManageMenuAction
@@ -92,13 +93,18 @@ Version train continues from 1.4.17 / 175.
       Movie/Series Manage: Monitor/Unmonitor, Rescan files/series, Fix match, Delete → Keep files
       / Delete files / Cancel dialog (Cancel focused; deleteFiles always explicit); movie detail
       `_movie` state refreshed after actions. fix_match_test + new movie/series detail cases =
-      46 pass; analyze clean; code committed. **Full suite 751 passed** (19:47). PENDING: engine
-      restart to load the new routes, build 1.4.22/180, install + TV verify, evidence.
+      46 pass; analyze clean; code committed. **Full suite 751 passed** (19:47). Engine restarted
+      20:22 (idle) with the #4 routes live; **1.4.22/180 built 20:25, published+installed 20:26**;
+      TV-verified (movie/series Manage menus, Keep/Delete files/Cancel dialogs with Cancel-focused
+      safe default, Fix match candidates + confirm + cancel, Rescan files, Home restored). Evidence:
+      `device-20261107/tv-verify-owner-console-4.md` + `owner-console/1.4.22/`. Not applied on the
+      TV (unit-tested): monitor toggle, rematch apply, rescan series, SPA library routes. Finding:
+      'current title' tag over-matched same-titled remakes — fixed in 5713b2ef (ships 1.4.23).
 
 ## Phase 5 — #5 System panel [checkpoint: TBD]
 
-- [ ] Task: Backend storage summary for all roots + DB + backups (extend `/api/dashboard/disk-space`
-      or new `/api/system/storage`); tests + tsc — TBD
+- [~] Task: Backend storage summary for all roots + DB + backups (new `/api/system/storage`);
+      tests + tsc — TBD
 - [ ] Task: TV System screen: storage, health, scheduler jobs/trigger, tasks history, backups
       (list/create), logs tail, server version + update check; reached from Settings → Manage;
       client API + tests + build/install + TV verify — TBD

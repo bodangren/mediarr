@@ -101,13 +101,32 @@ Version train continues from 1.4.17 / 175.
       TV (unit-tested): monitor toggle, rematch apply, rescan series, SPA library routes. Finding:
       'current title' tag over-matched same-titled remakes — fixed in 5713b2ef (ships 1.4.23).
 
-## Phase 5 — #5 System panel [checkpoint: TBD]
+## Phase 5 — #5 System panel [checkpoint: 4bbba5ee]
 
-- [~] Task: Backend storage summary for all roots + DB + backups (new `/api/system/storage`);
-      tests + tsc — TBD
-- [ ] Task: TV System screen: storage, health, scheduler jobs/trigger, tasks history, backups
-      (list/create), logs tail, server version + update check; reached from Settings → Manage;
-      client API + tests + build/install + TV verify — TBD
+- [x] Task: Backend storage summary for all roots + DB + backups (new `/api/system/storage`) — 54991ade
+      tests + tsc. GET /api/system/storage: every configured root (Movies, TV, Adult, Music,
+      YouTube, Downloads, Incomplete downloads; MUSIC_DIR/YOUTUBE_DIR fallbacks; duplicates listed
+      once) with df total/free/usedPercent + exists; DB size from DATABASE_URL; backups
+      count/size/dir from BackupService.list. systemStorage.test.ts 3 pass; tsc clean. Live:
+      7 roots, DB 89 MB, 42 backups 3.5 GB, 97% used / 80.5 GB free.
+- [x] Task: TV System screen: storage, health, jobs with Run now, tasks history, backups
+      list/create, log viewer, version — 01dea458
+      (code fe550d3b; focus fix 31a0d244; section order 01dea458; build/verify evidence 4bbba5ee.)
+      Reached from Settings → Manage → System. client API: getSystemPanelStatus/getSystemStorage/
+      getSchedulerJobs/getTaskHistory/getBackups/createBackup/getLogFiles/getLogFileText/
+      triggerSchedulerJob; SystemStatus.fromJson fixed to read the real {health, system} envelope.
+      SystemScreen: STORAGE (per-root bar + free/total + path, DB, backups summary), SYSTEM (health
+      checks, engine version/branch, uptime, app build), RECENT TASKS, BACKUPS (6 newest + Create
+      backup confirm), LOGS (LogViewerScreen last 120 lines), SCHEDULED JOBS (Run now → confirm →
+      POST trigger; disabled rows labelled). showTvConfirmDialog (Cancel focused, Back cancels).
+      Tests: system_screen_test 5 + settings_review (7 chevrons) = 6; **full suite 756 passed**;
+      analyze clean. APKs 1.4.23/181 → 1.4.24/182 → **1.4.25/183** installed and TV-verified
+      (storage all roots, All systems OK, engine 1.0.0 · main, app build 183, Run now rss-sync
+      triggered & ran, Create backup confirm/Back cancels, log viewer + Back, subtitle-sync shown
+      disabled, Home restored). Evidence: `device-20261107/tv-verify-owner-console-5.md` +
+      `owner-console/1.4.25/`. Findings: disk 97% used (80.5 GB free; 42 backups = 3.5 GB); roots
+      share the USB volume so df is identical per root; subtitle-sync stays disabled until the
+      e34783e5 subtitle-sync playback fix is loaded by the next engine restart.
 
 ## Phase 6 — #6 YouTube & Music management [checkpoint: TBD]
 

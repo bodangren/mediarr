@@ -12,15 +12,13 @@ Version train continues from 1.4.17 / 175.
       "Search all missing episodes" + per-episode search open the picker; `WantedMissingScreen`
       (missing movies/episodes with Find releases + Auto + Search all) reached from Settings →
       Manage. No backend change except the season-0 schema fix below.
-- [x] Task: Tests for the picker, wanted screen, detail wiring and Settings entry; full suite +
-      analyze — 88dee9f2
-      New release_picker_test / wanted_missing_test; movie-detail Search-upgrades test now expects
+- [x] Task: Tests for the picker, wanted screen, detail wiring and Settings entry — ed758b34
+      Full suite + analyze. New release_picker_test / wanted_missing_test; movie-detail Search-upgrades test now expects
       the picker; settings review expects the Manage section. Follow-ups: ed758b34 (settings test),
       ca402e4b (regular-first ordering + clock spacing). Full suite green (710 at 1.4.18, 736 at
       1.4.20, 737 at 1.4.21); analyze clean.
-- [x] Task: Build/publish/install APK 1.4.18/176, TV verify the picker + Wanted/Missing (no real
-      grabs on the TV), HOME re-assert — e8b89dda
-      1.4.18/176 built+published 16:42 (superseded before an idle window by 1.4.19/177, installed
+- [x] Task: Build/publish/install APK 1.4.18/176, TV verify picker + Wanted/Missing — e8b89dda
+      (no real grabs on the TV; HOME re-asserted.) 1.4.18/176 built+published 16:42 (superseded before an idle window by 1.4.19/177, installed
       17:20; 1.4.20/178 and 1.4.21/179 follow). TV-verified: Settings → Manage; Wanted & missing
       list; picker opens from a wanted row; specials now return "No releases found" (the 422 was
       fixed: releaseRoutes season minimum 0, commit 241aad07); wanted list lists regular missing
@@ -30,9 +28,9 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 2 — #2 Downloads & Activity [checkpoint: e8b89dda]
 
-- [x] Task: Downloads & Activity TV screen (torrents with pause/resume/remove + progress; activity
-      feed with failed-import retry; speed limits) reached from Settings → Manage — 5da7a2e2
-      (Speed limits moved to #3's Downloads & playback screen.) DownloadsActivityScreen:
+- [x] Task: Downloads & Activity TV screen (torrents, pause/resume/remove, activity retry) — 5da7a2e2
+      Reached from Settings → Manage. (Speed limits moved to #3's Downloads & playback screen.)
+      DownloadsActivityScreen:
       /api/torrents rows with progress bar, status/percent/size/speed/ETA, Pause/Resume + Remove
       (shared delete-choice dialog: Cancel focused, Keep files, Delete files; removeTorrent always
       sends deleteData explicitly — the server default is true, audit F-10, no server change);
@@ -49,8 +47,8 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 3 — #3 TV-safe settings + subtitle settings [checkpoint: e8b89dda]
 
-- [x] Task: Backend `GET/PATCH /api/settings/client` (redacted) and `GET/PUT /api/settings/subtitles`
-      (wanted languages, provider status/keys write-only) with vitest + tsc — 241aad07
+- [x] Task: Backend `GET/PATCH /api/settings/client` + `GET/PUT /api/settings/subtitles` — 241aad07
+      (redacted projection; wanted-language priority + provider status; keys write-only; vitest + tsc.)
       GET/PATCH /api/settings/client: redacted projection (wantedLanguages, torrentLimits, streaming,
       mediaManagement, schedulerIntervals, logging; never apiKeys/security/host/pathVisibility/
       update), strict validator, download dirs not writable, speed-limit changes applied to the
@@ -59,9 +57,8 @@ Version train continues from 1.4.17 / 175.
       clientSettings.test.ts + subtitleSettings.test.ts (35 tests); tsc clean. Engine restarted
       17:30; endpoints verified (secrets absent, subdl/opensubtitles/assrt disabled, embedded
       unavailable).
-- [x] Task: TV Settings sections: subtitle languages, providers status/keys, playback/download
-      defaults; client API + tests + build/install + TV verify — 241aad07
-      TvSettings/TvTorrentLimits/TvStreaming/SubtitleSettings/SubtitleProviderStatus models + API
+- [x] Task: TV Settings: subtitles, provider keys/status, playback/download defaults — 241aad07
+      Client API + tests + build/install + TV verify. TvSettings/TvTorrentLimits/TvStreaming/SubtitleSettings/SubtitleProviderStatus models + API
       methods; SubtitleSettingsScreen (priority list Up/Down/Remove, Add-language picker from the
       SPA's COMMON_LANGUAGES, provider rows, Set/Change/Clear key write-only, never shown again);
       DownloadPlaybackSettingsScreen (D-pad cycles: max downloads/seeds, download/upload limits,
@@ -72,9 +69,8 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 4 — #4 Library management + missing library routes [checkpoint: TBD]
 
-- [x] Task: Backend parity routes the SPA calls: `POST /api/library/rescan/movies|tv`,
-      `DELETE /api/library/file`, `POST /api/library/link-movie`, plus fix-match/metadata search
-      as needed; safe path allowlists; vitest + tsc — f999a0c8
+- [x] Task: Backend parity routes: library rescan/file/link-movie + movie/series rematch — f999a0c8
+      SPA Rescan/Delete-duplicate/Add-link shapes; safe path allowlists; vitest + tsc.
       libraryRoutes: rescan/movies + rescan/tv wrap `libraryScanService.scanAll` in the SPA shape
       (filesLinked/staleCleared/skipped/duplicates/unknownMovies; duplicates from multi-variant
       movies, unknown movies from unclaimed root files); DELETE /api/library/file (resolve-
@@ -86,9 +82,9 @@ Version train continues from 1.4.17 / 175.
       `syncSeriesEpisodesFromMetadata`, shared with the series rescan). Tests: libraryRoutes.test
       + rematchRoutes.test (19) + existing rescan tests = 39 pass; tsc clean. Metadata search
       reuses the existing `GET /api/search` (TVDB/TMDB live: 200 with candidates).
-- [~] Task: TV detail Manage actions: monitor/unmonitor, Rescan, Fix match, Delete (keep/delete
-      files) with an in-TV confirmation defaulting to Keep/Cancel; deleteMovies/deleteSeries pass
-      `deleteFiles`; tests + build/install + TV verify — f999a0c8
+- [~] Task: TV detail Manage: monitor/unmonitor, Rescan, Fix match, Delete-with-files — f999a0c8
+      In-TV confirmation defaults to Keep/Cancel; deleteMovie/deleteSeries pass `deleteFiles`;
+      tests + build/install + TV verify.
       Code + tests done: api_client deleteFiles/monitored/rescan/rematch; ManageMenuAction
       .handlesConfirmation + scrollable Manage sheet (6 rows no longer overflow a 720-logical-px
       screen); FixMatchScreen (prefilled metadata search, candidates filtered to the media type,

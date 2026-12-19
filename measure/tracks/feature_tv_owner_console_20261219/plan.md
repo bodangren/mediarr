@@ -72,12 +72,32 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 4 — #4 Library management + missing library routes [checkpoint: TBD]
 
-- [ ] Task: Backend parity routes the SPA calls: `POST /api/library/rescan/movies|tv`,
+- [x] Task: Backend parity routes the SPA calls: `POST /api/library/rescan/movies|tv`,
       `DELETE /api/library/file`, `POST /api/library/link-movie`, plus fix-match/metadata search
-      as needed; safe path allowlists; vitest + tsc — TBD
-- [ ] Task: TV detail Manage actions: monitor/unmonitor, Rescan, Fix match, Delete (keep/delete
+      as needed; safe path allowlists; vitest + tsc — f999a0c8
+      libraryRoutes: rescan/movies + rescan/tv wrap `libraryScanService.scanAll` in the SPA shape
+      (filesLinked/staleCleared/skipped/duplicates/unknownMovies; duplicates from multi-variant
+      movies, unknown movies from unclaimed root files); DELETE /api/library/file (resolve-
+      symlinks-then-allowlist media roots, registered variant only, refuses a title's only file,
+      removes file + variant); POST /api/library/link-movie (movie root, video-only, folder path +
+      variant). Rematch: POST /api/movies/:id/rematch (TMDB metadata; files untouched) and
+      POST /api/series/:id/rematch (TVDB metadata; removes episodes the new show lacks, upserts
+      new seasons/episodes, relinks folder files via the extracted
+      `syncSeriesEpisodesFromMetadata`, shared with the series rescan). Tests: libraryRoutes.test
+      + rematchRoutes.test (19) + existing rescan tests = 39 pass; tsc clean. Metadata search
+      reuses the existing `GET /api/search` (TVDB/TMDB live: 200 with candidates).
+- [~] Task: TV detail Manage actions: monitor/unmonitor, Rescan, Fix match, Delete (keep/delete
       files) with an in-TV confirmation defaulting to Keep/Cancel; deleteMovies/deleteSeries pass
-      `deleteFiles`; tests + build/install + TV verify — TBD
+      `deleteFiles`; tests + build/install + TV verify — f999a0c8
+      Code + tests done: api_client deleteFiles/monitored/rescan/rematch; ManageMenuAction
+      .handlesConfirmation + scrollable Manage sheet (6 rows no longer overflow a 720-logical-px
+      screen); FixMatchScreen (prefilled metadata search, candidates filtered to the media type,
+      Cancel-focused confirm, editable query, error+Retry, returns the matched title);
+      Movie/Series Manage: Monitor/Unmonitor, Rescan files/series, Fix match, Delete → Keep files
+      / Delete files / Cancel dialog (Cancel focused; deleteFiles always explicit); movie detail
+      `_movie` state refreshed after actions. fix_match_test + new movie/series detail cases =
+      46 pass; analyze clean; code committed. PENDING: full suite result (running), engine restart
+      to load the new routes, build 1.4.22/180, install + TV verify, evidence.
 
 ## Phase 5 — #5 System panel [checkpoint: TBD]
 

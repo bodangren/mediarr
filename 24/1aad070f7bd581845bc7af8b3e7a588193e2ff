@@ -1,0 +1,1 @@
+Owner console #3: TV-safe settings backend (GET/PATCH /api/settings/client redacted, GET/PUT /api/settings/subtitles write-only keys) + TV screens (Subtitles, Downloads & playback); season-0 release-search fix; real torrent payload fixes; tests.

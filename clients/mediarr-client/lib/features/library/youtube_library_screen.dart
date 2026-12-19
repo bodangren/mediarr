@@ -265,13 +265,40 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                   const Text('YouTube',
                       style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 16),
-                  Text(
-                    (_allMode
-                            ? '· ${_filtered.length}${_total > _filtered.length ? ' of $_total' : ''} videos'
-                            : '· ${_videos.length} videos') +
-                        (_newCount > 0 ? ' · $_newCount new' : ''),
-                    style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 18),
+                  Expanded(
+                    child: Text(
+                      (_allMode
+                              ? '· ${_filtered.length}${_total > _filtered.length ? ' of $_total' : ''} videos'
+                              : '· ${_videos.length} videos') +
+                          (_newCount > 0 ? ' · $_newCount new' : ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 18),
+                    ),
                   ),
+                  const SizedBox(width: 12),
+                  // Manage (owner console #6): queue, subscriptions and per-video actions. Kept in
+                  // the header with the 120 px trailing gap so it clears the shell's top-right
+                  // clock; in the pills row it overflowed the narrow test viewport.
+                  FocusableAction(
+                    variant: FocusableActionVariant.button,
+                    borderRadius: 8,
+                    onSelect: _openManage,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111827),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF262635)),
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.settings, color: Colors.white, size: 20),
+                        SizedBox(width: 6),
+                        Text('Manage', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 120),
                 ],
               ),
               // 2026-12-17 UI review: the header exposed operator telemetry
@@ -347,27 +374,12 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  FocusableAction(
-                    variant: FocusableActionVariant.button,
-                    borderRadius: 8,
-                    onSelect: _openManage,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF262635)),
-                      ),
-                      child: const Row(children: [
-                        Icon(Icons.settings, color: Colors.white, size: 20),
-                        SizedBox(width: 6),
-                        Text('Manage', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                      ]),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   if (_allMode)
-                    SizedBox(
+                    // Flexible: the pills row gained Manage (owner console #6); a fixed 420 px
+                    // search field overflowed by 7 px at a 960-wide viewport. The search now
+                    // takes what is left up to 420 px.
+                    Flexible(
+                      child: SizedBox(
                       width: 420,
                       child: TextField(
                         style: const TextStyle(color: Colors.white, fontSize: 16),
@@ -382,6 +394,7 @@ class _YoutubeLibraryScreenState extends State<YoutubeLibraryScreen> {
                         ),
                         onChanged: _onQueryChanged,
                       ),
+                    ),
                     ),
                 ],
               ),

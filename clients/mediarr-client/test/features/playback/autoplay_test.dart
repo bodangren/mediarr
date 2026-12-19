@@ -55,6 +55,8 @@ void main() {
     String mediaType = 'episode',
     List<PlaybackQueueItem> queue = const [],
     bool autoplayEnabled = true,
+    Duration resumeFrom = Duration.zero,
+    int maxOpenRetries = defaultMaxOpenRetries,
   }) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1.0;
@@ -69,6 +71,7 @@ void main() {
                 ref.read(apiClientProvider.notifier),
                 player: player,
                 subtitleRenderer: FakeSubtitleRenderer(),
+                maxOpenRetries: maxOpenRetries,
               )),
         ],
         child: MaterialApp(
@@ -77,6 +80,7 @@ void main() {
             title: 'Breaking Bad - S01E01',
             mediaId: mediaId,
             mediaType: mediaType,
+            resumeFrom: resumeFrom,
             queue: queue,
           ),
         ),
@@ -432,6 +436,100 @@ void main() {
       expect(readPlaybackQueueFromExtra(null), isEmpty);
       expect(readPlaybackQueueFromExtra('nope'), isEmpty);
       expect(readPlaybackQueueFromExtra(<String, dynamic>{}), isEmpty);
+    });
+  });
+
+
+  group('FR-3 auto-advance resume position (2026-12-19)', () {
+    PlaybackManifest manifest({int? resumeSeconds}) => PlaybackManifest(
+          streamUrl: 'http://example.com/manifest.mp4',
+          metadata: const PlaybackManifestMetadata(
+            mediaType: 'EPISODE',
+            mediaId: 102,
+            title: "Cat's in the Bag...",
+          ),
+          resume: resumeSeconds == null
+              ? null
+              : PlaybackManifestResume(
+                  userId: 'lan-default',
+                  position: resumeSeconds,
+                  duration: 2405,
+                  progress: resumeSeconds / 2405,
+                  isWatched: false,
+                  lastWatched: DateTime.utc(2026, 12, 1),
+                ),
+        );
+
+    testWidgets(
+        'auto-advance starts the next episode at 0:00, not at the first episode\'s resume',
+        (tester) async {
+      fakeApi.getPlaybackManifestReturn = manifest();
+      await pumpScreen(
+        tester,
+        mediaId: 101,
+        queue: _queue(),
+        resumeFrom: const Duration(minutes: 26, seconds: 7),
+      );
+      expect(player.openStartCalls.single, const Duration(minutes: 26, seconds: 7),
+          reason: 'The opened episode still resumes where the viewer left it.');
+
+      await completeEpisode(tester);
+      await tester.pump(const Duration(seconds: 16));
+
+      expect(player.openCalls.length, 2);
+      expect(player.openStartCalls.last, Duration.zero,
+          reason: 'Owner report 2026-12-19: Supernatural S02E04 was resumed at 26:07 and '
+              'auto-advance started S02E05 (no progress of its own) at 26:07. The first '
+              'episode\'s resume must never be applied to the next one.');
+    });
+
+    testWidgets('auto-advance uses the next episode\'s own saved position',
+        (tester) async {
+      fakeApi.getPlaybackManifestReturn = manifest(resumeSeconds: 600);
+      await pumpScreen(
+        tester,
+        mediaId: 101,
+        queue: _queue(),
+        resumeFrom: const Duration(minutes: 26, seconds: 7),
+      );
+      expect(player.openStartCalls.single, const Duration(minutes: 26, seconds: 7),
+          reason: 'The opened episode keeps the furthest of its caller and manifest resume.');
+
+      await completeEpisode(tester);
+      await tester.pump(const Duration(seconds: 16));
+
+      expect(player.openCalls.length, 2);
+      expect(player.openStartCalls.last, const Duration(seconds: 600),
+          reason: 'The next episode resumes from its own manifest position (600 s), '
+              'not from the first episode\'s 26:07.');
+    });
+
+    testWidgets('Retry after a failed auto-advance keeps the next episode\'s own resume',
+        (tester) async {
+      fakeApi.getPlaybackManifestReturn = manifest(resumeSeconds: 600);
+      await pumpScreen(
+        tester,
+        mediaId: 101,
+        queue: _queue(),
+        resumeFrom: const Duration(minutes: 26, seconds: 7),
+        maxOpenRetries: 0,
+      );
+      expect(player.openStartCalls.single, const Duration(minutes: 26, seconds: 7));
+
+      await completeEpisode(tester);
+      player.throwOnOpen = true;
+      await tester.pump(const Duration(seconds: 16));
+      await tester.pump();
+      expect(find.text("Couldn't play this video"), findsOneWidget);
+
+      player.throwOnOpen = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(player.openStartCalls.last, const Duration(seconds: 600),
+          reason: 'Retry re-opens the auto-advanced item; it must keep that item\'s own '
+              'resume (600 s), not the first episode\'s 26:07.');
     });
   });
 

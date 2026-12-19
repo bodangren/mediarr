@@ -219,6 +219,13 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   /// never trap the viewer, so any input cancels it and leaves the card up.
   bool _upNextCancelled = false;
 
+  /// True once this screen advanced past the item the viewer opened (autoplay / Play now / skip
+  /// next). The route's `widget.resumeFrom` belongs to the opened item only: a queue item starts
+  /// from its own manifest resume, or 0 when it has none. Owner report 2026-12-19: S02E04 resumed
+  /// at 26:07, finished, and auto-advance opened S02E05 (no progress of its own) at 26:07. The
+  /// flag persists so the error screen's Retry re-opens the same advanced item by the same rule.
+  bool _advancedToQueueItem = false;
+
   /// The stored autoplay preference, or null while it is still unknown.
   bool? _autoplayEnabled;
 
@@ -506,6 +513,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
       _dismissUpNext();
       return;
     }
+    _advancedToQueueItem = true;
     _upNextTimer?.cancel();
     _upNextTimer = null;
     if (episode != null) {
@@ -552,7 +560,9 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     _resolvedStreamUrl = fallbackUrl;
     _resolvedTitle = fallbackTitle;
 
-    Duration resumeFrom = widget.resumeFrom;
+    // The route's resume belongs to the opened item. After an advance the new item must use its
+    // own resume (its manifest; 0 for YouTube), never the opened item's position.
+    Duration resumeFrom = _advancedToQueueItem ? Duration.zero : widget.resumeFrom;
     var externalSubtitles = <ExternalSubtitleSource>[];
     // The Adult library has no playback manifest: it has its own stream endpoint and progress store.
     // Asking for one produced a 422 and a noisy 'manifest failed' record on every play (device,
@@ -576,10 +586,11 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
             ? manifest.streamUrl
             : '$apiBaseUrl${manifest.streamUrl}';
         _resolvedTitle = manifest.metadata.title;
-        // Prefer the furthest known position: the manifest is authoritative for fresh data, while
-        // the caller's value survives a failed/missing manifest response.
+        // Initial item: the manifest is authoritative for fresh data, while the caller's value
+        // survives a failed/missing manifest response. Advanced items start from
+        // `resumeFrom = 0` above, so only the manifest's own position applies.
         final manifestResume = Duration(seconds: manifest.resume?.position ?? 0);
-        resumeFrom = manifestResume > widget.resumeFrom ? manifestResume : widget.resumeFrom;
+        resumeFrom = manifestResume > resumeFrom ? manifestResume : resumeFrom;
         externalSubtitles = manifest.subtitles
             .map(
               (track) => ExternalSubtitleSource(

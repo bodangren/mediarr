@@ -78,6 +78,7 @@ void main() {
             title: 'First',
             mediaId: 10,
             mediaType: 'youtube',
+            resumeFrom: const Duration(minutes: 5, seconds: 54),
             youtubeQueue: const [
               YoutubePlaybackItem(mediaId: 11, title: 'Second'),
             ],
@@ -103,6 +104,9 @@ void main() {
     expect(player.openCalls.last, endsWith('/api/youtube/videos/11/stream'),
         reason: 'A queued YouTube video must stream from its own endpoint, '
             'never the episode stream endpoint.');
+    expect(player.openStartCalls.last, Duration.zero,
+        reason: 'Play all must not carry the first video\'s resume (5:54) into the next '
+            'video (2026-12-19).');
     expect(find.text('Up Next'), findsNothing);
   });
 }

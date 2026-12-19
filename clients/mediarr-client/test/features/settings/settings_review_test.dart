@@ -43,6 +43,8 @@ void main() {
         reason: 'Subtitles (languages + providers) is the third owner tool (API review #3).');
     expect(find.text('Downloads & playback'), findsOneWidget,
         reason: 'Downloads & playback defaults is the fourth owner tool (API review #3).');
+    expect(find.text('System'), findsOneWidget,
+        reason: 'System is the fifth owner tool: storage, health, jobs, backups, logs (API review #5).');
     expect(find.text('CONNECTION & DEVICE'), findsOneWidget);
     expect(find.text('ABOUT'), findsOneWidget);
     expect(find.text('Status'), findsOneWidget);
@@ -54,7 +56,7 @@ void main() {
     // the two navigation rows read as actions (a chevron), so the rows are no
     // longer three identical cards.
     expect(find.byKey(const Key('settings-autoplay-switch')), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsNWidgets(6),
-        reason: 'The four Manage rows, Change server and Open Android home app each get a chevron.');
+    expect(find.byIcon(Icons.chevron_right), findsNWidgets(7),
+        reason: 'The five Manage rows, Change server and Open Android home app each get a chevron.');
   });
 }

@@ -12,6 +12,7 @@ import 'package:mediarr_client/shared/models/wanted_item.dart';
 import 'package:mediarr_client/shared/models/tv_settings.dart';
 import 'package:mediarr_client/shared/models/series.dart';
 import 'package:mediarr_client/shared/models/subtitle_models.dart';
+import 'package:mediarr_client/shared/models/system_panel.dart';
 import 'package:mediarr_client/shared/services/api_client.dart';
 
 /// Test fixture for [MediarrApiClient].
@@ -842,5 +843,87 @@ class FakeMediarrApiClient extends MediarrApiClient {
       positionSeconds: positionSeconds,
       durationSeconds: durationSeconds,
     ));
+  }
+
+  // --- System panel (owner console #5, 2026-12-19) ---
+
+  SystemPanelStatus? systemPanelStatusReturn = const SystemPanelStatus(
+    health: SystemHealthInfo(overall: 'ok', checks: []),
+    version: SystemVersionInfo(version: '1.0.0'),
+  );
+  SystemStorageSummary? systemStorageReturn = const SystemStorageSummary(
+    roots: [],
+    dbPath: '/config/mediarr.db',
+    dbSizeBytes: 88752128,
+    backupsDir: '/config/backups',
+    backupsCount: 0,
+    backupsSizeBytes: 0,
+  );
+  List<SchedulerJobInfo> schedulerJobsReturn = const [];
+  List<TaskHistoryEntry> taskHistoryReturn = const [];
+  List<BackupFileInfo> backupsReturn = const [];
+  List<LogFileInfo> logFilesReturn = const [];
+  String logTextReturn = '';
+  Object? systemPanelError;
+  Object? createBackupError;
+  Object? triggerJobError;
+  final List<String> triggerJobCalls = [];
+  int createBackupCalls = 0;
+  BackupFileInfo? createBackupResult;
+
+  @override
+  Future<SystemPanelStatus?> getSystemPanelStatus() async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return systemPanelStatusReturn;
+  }
+
+  @override
+  Future<SystemStorageSummary?> getSystemStorage() async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return systemStorageReturn;
+  }
+
+  @override
+  Future<List<SchedulerJobInfo>> getSchedulerJobs() async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return schedulerJobsReturn;
+  }
+
+  @override
+  Future<List<TaskHistoryEntry>> getTaskHistory({int pageSize = 6}) async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return taskHistoryReturn;
+  }
+
+  @override
+  Future<List<BackupFileInfo>> getBackups() async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return backupsReturn;
+  }
+
+  @override
+  Future<BackupFileInfo?> createBackup() async {
+    createBackupCalls += 1;
+    if (createBackupError != null) throw createBackupError!;
+    return createBackupResult ?? BackupFileInfo(
+      id: 'manual_backup_test.db', name: 'manual_backup_test.db', sizeBytes: 88 * 1024 * 1024, created: '2026-12-20T07:00:00.000Z', type: 'manual');
+  }
+
+  @override
+  Future<List<LogFileInfo>> getLogFiles() async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return logFilesReturn;
+  }
+
+  @override
+  Future<String?> getLogFileText(String filename, {int limit = 120}) async {
+    if (systemPanelError != null) throw systemPanelError!;
+    return logTextReturn;
+  }
+
+  @override
+  Future<void> triggerSchedulerJob(String taskId) async {
+    triggerJobCalls.add(taskId);
+    if (triggerJobError != null) throw triggerJobError!;
   }
 }

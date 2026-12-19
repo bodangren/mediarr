@@ -23,6 +23,7 @@ import '../models/wanted_item.dart';
 import '../models/tv_settings.dart';
 import '../models/series.dart';
 import '../models/subtitle_models.dart';
+import '../models/system_panel.dart';
 import 'api_config.dart';
 import 'error_reporter.dart';
 import 'update_service.dart';
@@ -47,10 +48,19 @@ class SystemStatus {
   final String? platform;
 
   factory SystemStatus.fromJson(Map<String, dynamic> json) {
+    // Accept the envelope itself ({ok, data}) and the real /api/system/status shape
+    // ({health, system: {version, startTime, os}}); the old reader looked for top-level
+    // version/startTime, so the connection state always said "unknown".
+    final dynamic rawData = json['data'];
+    final Map<String, dynamic> data =
+        rawData is Map<String, dynamic> ? rawData : json;
+    final dynamic rawSystem = data['system'];
+    final Map<String, dynamic> system =
+        rawSystem is Map<String, dynamic> ? rawSystem : data;
     return SystemStatus(
-      version: json['version'] as String? ?? 'unknown',
-      startTime: json['startTime'] as String? ?? '',
-      platform: json['platform'] as String?,
+      version: system['version'] as String? ?? 'unknown',
+      startTime: system['startTime'] as String? ?? '',
+      platform: system['platform'] as String? ?? system['os'] as String?,
     );
   }
 }
@@ -796,6 +806,114 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
       return SystemStatus.fromJson(data as Map<String, dynamic>);
     }
     return null;
+  }
+
+  // --- System panel (owner console #5, 2026-12-19) ---
+
+  /// Health checks + engine version/uptime from `GET /api/system/status`.
+  Future<SystemPanelStatus?> getSystemPanelStatus() async {
+    final response = await _dio.get('/api/system/status');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return SystemPanelStatus.fromJson(data);
+    }
+    return null;
+  }
+
+  /// Storage for every library root + DB size + backups summary.
+  Future<SystemStorageSummary?> getSystemStorage() async {
+    final response = await _dio.get('/api/system/storage');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) {
+        return SystemStorageSummary.fromJson(data);
+      }
+    }
+    return null;
+  }
+
+  Future<List<SchedulerJobInfo>> getSchedulerJobs() async {
+    final response = await _dio.get('/api/scheduler/tasks');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(SchedulerJobInfo.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  Future<List<TaskHistoryEntry>> getTaskHistory({int pageSize = 6}) async {
+    final response = await _dio.get('/api/tasks/history',
+        queryParameters: {'pageSize': pageSize});
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(TaskHistoryEntry.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  Future<List<BackupFileInfo>> getBackups() async {
+    final response = await _dio.get('/api/backups');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(BackupFileInfo.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  Future<BackupFileInfo?> createBackup() async {
+    final response = await _dio.post('/api/backups');
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return BackupFileInfo.fromJson(data);
+    }
+    return null;
+  }
+
+  Future<List<LogFileInfo>> getLogFiles() async {
+    final response = await _dio.get('/api/logs/files');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(LogFileInfo.fromJson)
+            .toList();
+      }
+    }
+    return const [];
+  }
+
+  /// The tail of a log file (`GET /api/logs/files/:filename?limit=`).
+  Future<String?> getLogFileText(String filename, {int limit = 120}) async {
+    final response = await _dio.get(
+      '/api/logs/files/${Uri.encodeComponent(filename)}',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return data['contents'] as String?;
+    }
+    return null;
+  }
+
+  /// Trigger a scheduled job now (`POST /api/scheduler/:taskId/trigger`).
+  Future<void> triggerSchedulerJob(String taskId) async {
+    await _dio.post('/api/scheduler/${Uri.encodeComponent(taskId)}/trigger');
   }
 
   /// Fetch ALL movies from the library (handles server pagination).

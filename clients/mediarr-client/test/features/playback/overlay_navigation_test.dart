@@ -217,8 +217,29 @@ void main() {
           reason: 'Each scrub press must seek the stream.');
 
       await pressOnce(tester, LogicalKeyboardKey.arrowUp);
-      expect(focusedText(), contains('Sync'),
-          reason: 'Up from the seek bar reaches the top bar.');
+      expect(
+        focusedText(),
+        anyOf(contains('Restart'), contains('Audio'), contains('Sync')),
+        reason: 'Up from the seek bar reaches the top bar (Restart / Audio / Sync subtitles). '
+            'Now on "${focusedText()}".',
+      );
+      // The top bar is walkable: Right/Left move between Restart, Audio and Sync subtitles.
+      final topStops = <String>{focusedText()};
+      for (var i = 0; i < 3; i++) {
+        await pressOnce(tester, LogicalKeyboardKey.arrowRight);
+        topStops.add(focusedText());
+      }
+      expect(
+        topStops.any((text) => text.contains('Sync')),
+        isTrue,
+        reason: 'Sync subtitles must be reachable on the top bar; stops: $topStops',
+      );
+      expect(
+        topStops.any((text) => text.contains('Audio')) &&
+            topStops.any((text) => text.contains('Restart')),
+        isTrue,
+        reason: 'The Restart and Audio tools must be reachable with the remote; stops: $topStops',
+      );
 
       await pressOnce(tester, LogicalKeyboardKey.arrowDown);
       expect(focusLabel(), 'PlaybackScreen.seekBar',

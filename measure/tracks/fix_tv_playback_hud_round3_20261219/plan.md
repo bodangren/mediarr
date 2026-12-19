@@ -28,14 +28,23 @@ Spec: [spec.md](./spec.md). Prior round: [fix_tv_playback_ux_20261219](../../arc
       **Defect found:** YouTube `Resume 8:35` (SpaceX Insider 1146) started at 0:00 —
       `openYoutubePlayback` passes no `resumeFrom`; queued for the next build.
 
-## Phase 3 — Audio picker and Restart (1.4.16) [checkpoint: TBD]
+## Phase 3 — Audio picker, Restart, YouTube resume (1.4.16) [checkpoint: TBD]
 
-- [ ] Task: Audio picker (HUD control + dialog over `state.audioTracks`, `selectAudio`, Back
+- [~] Task: Audio picker (HUD control + dialog over `state.audioTracks`, `selectAudio`, Back
       closes, focus returns), Restart from beginning (`seekTo(Duration.zero)`), and the YouTube
       resume fix (`openYoutubePlayback` passes the clicked video's `position` as `resumeFrom`;
       queued items keep 0 after the 1.4.14 fix) — TBD
-- [ ] Task: Tests for the audio picker and Restart; targeted + full tests; build/publish/install
+      `playback_screen.dart`: top-bar `_HudPill`s for **Restart** (`seekTo(0)`) and **Audio**
+      (opens `_AudioPickerDialog`, same in-Stack ownership as the subtitle picker; Back closes;
+      `_audioPickerVisible` in `_modalOwnsRemote`/`_handleKeyEvent`/`_handleBackPress`/
+      `_maybeShowAdultDecision`). `playback_navigation.dart`: `openYoutubePlayback` passes
+      `resumeFrom` from `video.position` (0 when watched or unset).
+- [~] Task: Tests for the audio picker, Restart and YouTube resume; build/publish/install
       1.4.16/174 and TV check — TBD
+      New `hud_tools_test.dart` (Audio → picker → Down+Select switches track; Back closes and
+      restores the HUD without toggling playback; Restart seeks to 0) and `youtube_resume_test.dart`
+      (Resume 8:35 → opens at 515 s; watched → 0; unset → 0). Playback suite 223 passed; full
+      suite + analyze running.
 
 ## Phase 4 — Archive [checkpoint: TBD]
 

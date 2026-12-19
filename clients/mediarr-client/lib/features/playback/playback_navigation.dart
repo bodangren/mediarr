@@ -82,6 +82,13 @@ void openYoutubePlayback(
         title: video.title,
         mediaId: video.id,
         mediaType: 'youtube',
+        // A tapped card that shows "Resume · 8:35 / 9:31" must open there (owner-found defect
+        // 2026-12-19): the label came from the video's saved position but this constructor never
+        // passed it, so every YouTube tap started at 0:00. A watched video starts over; queued
+        // items after the first still open at 0:00 (1.4.14).
+        resumeFrom: video.isWatched || video.position <= 0
+            ? Duration.zero
+            : Duration(seconds: video.position),
         youtubeQueue: queue.isEmpty
             ? const []
             : buildYoutubeQueue(queue, startVideoId: video.id),

@@ -257,6 +257,10 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   /// (owner report 2026-11-16).
   bool _subtitlePickerVisible = false;
 
+  /// True while the audio-track picker is up (HUD round 3, 2026-12-19). Like the subtitle picker it
+  /// owns the remote and unmounts the HUD underneath.
+  bool _audioPickerVisible = false;
+
   @override
   void initState() {
     super.initState();
@@ -429,6 +433,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   bool _modalOwnsRemote(PlaybackState state) =>
       _adultPromptVisible ||
       _subtitlePickerVisible ||
+      _audioPickerVisible ||
       _upNextPromptVisible ||
       state.status == PlaybackStatus.completed;
 
@@ -691,6 +696,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
   void _maybeShowAdultDecision(PlaybackState state) {
     if (!_isAdultPlayback ||
         _subtitlePickerVisible ||
+        _audioPickerVisible ||
         _adultPromptVisible ||
         _adultPromptDismissed ||
         _adultDecision != null) {
@@ -744,6 +750,30 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     setState(() => _subtitlePickerVisible = true);
   }
 
+  /// Opens the audio-track picker over the player (HUD round 3, 2026-12-19).
+  void _openAudioPicker() {
+    if (_audioPickerVisible || _subtitlePickerVisible) return;
+    setState(() => _audioPickerVisible = true);
+  }
+
+  /// Closes the audio picker and puts the remote back on a visible control.
+  void _closeAudioPicker() {
+    if (!_audioPickerVisible) return;
+    setState(() => _audioPickerVisible = false);
+    final service = ref.read(playbackServiceProvider.notifier);
+    final state = ref.read(playbackServiceProvider);
+    if (state.status == PlaybackStatus.completed) {
+      if (_autoplayAllowed) {
+        _startUpNext();
+      }
+      return;
+    }
+    _maybeShowAdultDecision(state);
+    if (!_adultPromptVisible) {
+      service.showOverlay();
+    }
+  }
+
   /// Closes the picker and puts the remote back on a visible control (FR-4).
   void _closeSubtitlePicker() {
     if (!_subtitlePickerVisible) return;
@@ -791,6 +821,10 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
       _closeSubtitlePicker();
       return true;
     }
+    if (_audioPickerVisible) {
+      _closeAudioPicker();
+      return true;
+    }
     if (_upNextPromptVisible) {
       _dismissUpNext();
       ref.read(playbackServiceProvider.notifier).showOverlay();
@@ -831,6 +865,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     // The subtitle picker owns the remote while it is up (FR-4). Everything except Back bubbles to
     // its own rows; the HUD underneath must not react.
     if (_subtitlePickerVisible) return false;
+    if (_audioPickerVisible) return false;
 
     // The Up Next prompt owns the remote while it is up (FR-4); arrows/Select keep walking its own
     // two answers and cancel the countdown. Nothing here may seek the finished stream or mount the
@@ -1060,6 +1095,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                 title: playbackState.mediaTitle ?? _resolvedTitle,
                 onStop: _exitPlayback,
                 onShowSubtitlePicker: _openSubtitlePicker,
+                onShowAudioPicker: _openAudioPicker,
                 nextLabel: _nextUpLabel,
                 // FR-3: a real skip-next when the queue has an item.
                 nextEpisode:
@@ -1154,6 +1190,21 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                     _closeSubtitlePicker();
                   },
                   onClose: _closeSubtitlePicker,
+                ),
+              ),
+
+            // Audio-track picker (HUD round 3, 2026-12-19): same in-Stack ownership as the
+            // subtitle picker, so Back/focus/the HUD stay with one state machine.
+            if (_audioPickerVisible)
+              Positioned.fill(
+                child: _AudioPickerDialog(
+                  tracks: playbackState.audioTracks,
+                  selectedIndex: playbackState.selectedAudioIndex,
+                  onSelected: (index) {
+                    service.selectAudio(index);
+                    _closeAudioPicker();
+                  },
+                  onClose: _closeAudioPicker,
                 ),
               ),
           ],
@@ -1427,6 +1478,7 @@ class _TransportOverlay extends StatefulWidget {
     required this.title,
     required this.onStop,
     required this.onShowSubtitlePicker,
+    required this.onShowAudioPicker,
     this.nextEpisode,
     this.nextLabel,
   });
@@ -1442,6 +1494,9 @@ class _TransportOverlay extends StatefulWidget {
   /// Opens the subtitle picker, which the parent renders inside the playback
   /// Stack so the flow keeps one focus owner and one key handler (FR-4).
   final VoidCallback onShowSubtitlePicker;
+
+  /// Opens the audio-track picker rendered in the same Stack (HUD round 3).
+  final VoidCallback onShowAudioPicker;
   final VoidCallback? nextEpisode;
 
   @override
@@ -1551,6 +1606,18 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                         ),
                       ),
                     ),
+                    _HudPill(
+                      icon: Icons.restart_alt,
+                      label: 'Restart',
+                      onPressed: () => unawaited(service.seekTo(Duration.zero)),
+                    ),
+                    const SizedBox(width: 10),
+                    _HudPill(
+                      icon: Icons.audiotrack,
+                      label: 'Audio',
+                      onPressed: widget.onShowAudioPicker,
+                    ),
+                    const SizedBox(width: 10),
                     _SyncToggle(
                       open: _syncOpen,
                       delay: state.subtitleDelay,
@@ -1916,6 +1983,197 @@ class _SubtitlePickerDialogState extends State<_SubtitlePickerDialog> {
                 const Icon(Icons.check, color: MediarrColors.accentPrimary),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Audio-track picker (HUD round 3, 2026-12-19). The service always selected an audio track
+/// (English-first) but nothing let the viewer change it; `selectAudio` existed unused.
+class _AudioPickerDialog extends StatefulWidget {
+  const _AudioPickerDialog({
+    required this.tracks,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.onClose,
+  });
+
+  final List<AudioTrackInfo> tracks;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelected;
+  final VoidCallback onClose;
+
+  @override
+  State<_AudioPickerDialog> createState() => _AudioPickerDialogState();
+}
+
+class _AudioPickerDialogState extends State<_AudioPickerDialog> {
+  late final FocusNode _initialFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialFocus = FocusNode(debugLabel: 'AudioPicker.initial');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initialFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _initialFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = widget.tracks;
+    // Focus the active track, so the picker opens on the answer the viewer already has.
+    final selected = widget.selectedIndex != null &&
+            widget.selectedIndex! >= 0 &&
+            widget.selectedIndex! < tracks.length
+        ? widget.selectedIndex
+        : null;
+    return ColoredBox(
+      color: const Color(0xCC000000),
+      child: FocusScope(
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: AlertDialog(
+            backgroundColor: const Color(0xFF111111),
+            title: const Text('Audio', style: TextStyle(color: Colors.white)),
+            content: SizedBox(
+              width: 380,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 400),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < tracks.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: FocusableAction(
+                            focusNode: selected == i ? _initialFocus : null,
+                            variant: FocusableActionVariant.button,
+                            borderRadius: 8,
+                            onSelect: () => widget.onSelected(i),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: selected == i
+                                    ? const Color(0xFF1F2937)
+                                    : const Color(0xFF191919),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: selected == i
+                                      ? MediarrColors.accentPrimary
+                                      : Colors.white24,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _audioTrackLabel(tracks[i], i),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 18),
+                                    ),
+                                  ),
+                                  if (selected == i)
+                                    const Icon(Icons.check,
+                                        color: MediarrColors.accentPrimary),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (tracks.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text(
+                            'No audio tracks available',
+                            style: TextStyle(color: Colors.white70),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              FocusableAction(
+                variant: FocusableActionVariant.button,
+                borderRadius: 8,
+                onSelect: widget.onClose,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Text(
+                    'Close',
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _audioTrackLabel(AudioTrackInfo track, int index) {
+  final parts = <String>[
+    if (track.title != null && track.title!.isNotEmpty) track.title!,
+    if (track.language != null && track.language!.isNotEmpty) track.language!,
+  ];
+  return parts.isEmpty ? 'Track ${index + 1}' : parts.join(' · ');
+}
+
+/// Compact labelled pill for the HUD top bar (Restart, Audio, Sync subtitles).
+class _HudPill extends StatelessWidget {
+  const _HudPill({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableAction(
+      variant: FocusableActionVariant.button,
+      borderRadius: 8,
+      onSelect: onPressed,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white12,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 20, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );

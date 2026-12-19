@@ -512,10 +512,12 @@ class FakeMediarrApiClient extends MediarrApiClient {
 
   Object? deleteSeriesError;
   final List<int> deleteSeriesCalls = [];
+  final List<bool> deleteSeriesDeleteFilesCalls = [];
 
   @override
-  Future<void> deleteSeries(int seriesId) async {
+  Future<void> deleteSeries(int seriesId, {bool deleteFiles = false}) async {
     deleteSeriesCalls.add(seriesId);
+    deleteSeriesDeleteFilesCalls.add(deleteFiles);
     if (deleteSeriesError != null) throw deleteSeriesError!;
   }
 
@@ -523,11 +525,72 @@ class FakeMediarrApiClient extends MediarrApiClient {
 
   Object? deleteMovieError;
   final List<int> deleteMovieCalls = [];
+  final List<bool> deleteMovieDeleteFilesCalls = [];
 
   @override
-  Future<void> deleteMovie(int movieId) async {
+  Future<void> deleteMovie(int movieId, {bool deleteFiles = false}) async {
     deleteMovieCalls.add(movieId);
+    deleteMovieDeleteFilesCalls.add(deleteFiles);
     if (deleteMovieError != null) throw deleteMovieError!;
+  }
+
+  // --- library management (owner console #4, 2026-12-19) ---
+
+  final List<({int id, bool monitored})> setMovieMonitoredCalls = [];
+  final List<({int id, bool monitored})> setSeriesMonitoredCalls = [];
+  Object? monitoredError;
+
+  @override
+  Future<void> setMovieMonitored(int movieId, bool monitored) async {
+    setMovieMonitoredCalls.add((id: movieId, monitored: monitored));
+    if (monitoredError != null) throw monitoredError!;
+  }
+
+  @override
+  Future<void> setSeriesMonitored(int seriesId, bool monitored) async {
+    setSeriesMonitoredCalls.add((id: seriesId, monitored: monitored));
+    if (monitoredError != null) throw monitoredError!;
+  }
+
+  final List<int> rescanMovieCalls = [];
+  final List<int> rescanSeriesCalls = [];
+  Object? rescanError;
+  Map<String, dynamic> rescanMovieResult = const {'filesLinked': 1};
+  Map<String, dynamic> rescanSeriesResult = const {
+    'episodeCount': 2,
+    'filesLinked': 2,
+  };
+
+  @override
+  Future<Map<String, dynamic>> rescanMovie(int movieId) async {
+    rescanMovieCalls.add(movieId);
+    if (rescanError != null) throw rescanError!;
+    return rescanMovieResult;
+  }
+
+  @override
+  Future<Map<String, dynamic>> rescanSeries(int seriesId) async {
+    rescanSeriesCalls.add(seriesId);
+    if (rescanError != null) throw rescanError!;
+    return rescanSeriesResult;
+  }
+
+  final List<({int id, int tmdbId})> rematchMovieCalls = [];
+  final List<({int id, int? tvdbId, int? tmdbId})> rematchSeriesCalls = [];
+  Object? rematchError;
+
+  @override
+  Future<Map<String, dynamic>> rematchMovie(int movieId, {required int tmdbId}) async {
+    rematchMovieCalls.add((id: movieId, tmdbId: tmdbId));
+    if (rematchError != null) throw rematchError!;
+    return {'id': movieId, 'tmdbId': tmdbId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> rematchSeries(int seriesId, {int? tvdbId, int? tmdbId}) async {
+    rematchSeriesCalls.add((id: seriesId, tvdbId: tvdbId, tmdbId: tmdbId));
+    if (rematchError != null) throw rematchError!;
+    return {'id': seriesId, 'tvdbId': tvdbId, 'tmdbId': tmdbId};
   }
 
 
@@ -644,9 +707,16 @@ class FakeMediarrApiClient extends MediarrApiClient {
     throw UnimplementedError('FakeMediarrApiClient.getLibrary — override libraryProvider in test');
   }
 
+  // --- metadata search (fix match / add title) ---
+  List<SearchResult> metadataSearchReturn = const [];
+  Object? metadataSearchError;
+  final List<({String query, String? mediaType})> metadataSearchCalls = [];
+
   @override
   Future<List<SearchResult>> search(String query, {String? mediaType}) async {
-    throw UnimplementedError('FakeMediarrApiClient.search');
+    metadataSearchCalls.add((query: query, mediaType: mediaType));
+    if (metadataSearchError != null) throw metadataSearchError!;
+    return metadataSearchReturn;
   }
 
   @override

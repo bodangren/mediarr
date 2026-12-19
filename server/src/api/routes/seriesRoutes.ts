@@ -112,6 +112,111 @@ function filterSeries(
   return filtered;
 }
 
+
+/**
+ * Upserts the seasons/episodes of a series from metadata and relinks the folder's video files by
+ * SxxEyy. Shared by POST /api/series/:id/rescan and POST /api/series/:id/rematch (owner console
+ * #4, 2026-12-19). Returns the number of episodes upserted, files linked and the series' episode
+ * count.
+ */
+async function syncSeriesEpisodesFromMetadata(
+  deps: ApiDependencies,
+  seriesId: number,
+  seriesData: { episodes: any[] },
+  seriesPath: string,
+): Promise<{ episodesUpdated: number; filesLinked: number; episodeCount: number }> {
+  const seasonMap = new Map<number, number>();
+  let episodesUpdated = 0;
+
+  // Ensure all seasons/episodes exist with updated metadata
+  for (const ep of seriesData.episodes) {
+    if (!seasonMap.has(ep.seasonNumber)) {
+      const season = await (deps.prisma as any).season.upsert({
+        where: { seriesId_seasonNumber: { seriesId, seasonNumber: ep.seasonNumber } },
+        create: { seriesId, seasonNumber: ep.seasonNumber, monitored: true },
+        update: {},
+      });
+      seasonMap.set(ep.seasonNumber, season.id);
+    }
+
+    const rawAirDate = ep.airDateUtc ?? ep.airDate;
+    await (deps.prisma as any).episode.upsert({
+      where: { tvdbId: ep.tvdbId ?? ep.id },
+      create: {
+        seriesId,
+        seasonId: seasonMap.get(ep.seasonNumber),
+        tvdbId: ep.tvdbId ?? ep.id,
+        seasonNumber: ep.seasonNumber,
+        episodeNumber: ep.episodeNumber,
+        title: ep.title ?? `Episode ${ep.episodeNumber}`,
+        airDateUtc: rawAirDate ? new Date(rawAirDate) : null,
+        overview: ep.overview,
+        monitored: true,
+      },
+      update: {
+        seriesId,
+        title: ep.title ?? `Episode ${ep.episodeNumber}`,
+        airDateUtc: rawAirDate ? new Date(rawAirDate) : null,
+        overview: ep.overview,
+        seasonId: seasonMap.get(ep.seasonNumber),
+      },
+    });
+    episodesUpdated++;
+  }
+
+  // Scan the folder on disk to link files to episodes
+  let filesLinked = 0;
+  if (seriesPath) {
+    try {
+      const scanner = new ExistingLibraryScanner();
+      const scanResult = await scanner.scan(seriesPath);
+      const variantRepo = new SubtitleVariantRepository(deps.prisma as any);
+
+      // Index episodes from DB by season/episode for O(1) lookup
+      const dbEpisodes = await (deps.prisma as any).episode.findMany({
+        where: { seriesId },
+        select: { id: true, seasonNumber: true, episodeNumber: true },
+      });
+      const epIndex = new Map<string, number>();
+      for (const e of dbEpisodes) {
+        epIndex.set(`${e.seasonNumber}x${e.episodeNumber}`, e.id);
+      }
+
+      for (const folder of scanResult.folders) {
+        for (const file of folder.files) {
+          const parsed = file.parsedInfo;
+          if (!parsed?.seasonNumber || !parsed.episodeNumbers?.length) continue;
+
+          for (const epNum of parsed.episodeNumbers) {
+            const epId = epIndex.get(`${parsed.seasonNumber}x${epNum}`);
+            if (!epId) continue;
+
+            await (deps.prisma as any).episode.update({
+              where: { id: epId },
+              data: { path: file.path },
+            });
+
+            await variantRepo.upsertVariant({
+              mediaType: 'EPISODE',
+              episodeId: epId,
+              path: file.path,
+              fileSize: Number(file.size),
+            });
+
+            filesLinked++;
+          }
+        }
+      }
+    } catch (err) {
+      // Non-fatal: log but don't fail the rescan if the folder is unreadable
+      console.warn(`[Rescan] Could not scan folder "${seriesPath}":`, err);
+    }
+  }
+
+  const episodeCount = await (deps.prisma as any).episode.count({ where: { seriesId } });
+  return { episodesUpdated, filesLinked, episodeCount };
+}
+
 export function registerSeriesRoutes(
   app: FastifyInstance,
   deps: ApiDependencies,
@@ -1040,100 +1145,13 @@ export function registerSeriesRoutes(
     }
 
     const seriesData = await deps.metadataProvider.getSeriesDetails(series.tvdbId);
-
-    const seasonMap = new Map<number, number>();
-
-    // Ensure all seasons/episodes exist with updated metadata
-    for (const ep of seriesData.episodes) {
-      if (!seasonMap.has(ep.seasonNumber)) {
-        const season = await (deps.prisma as any).season.upsert({
-          where: { seriesId_seasonNumber: { seriesId: id, seasonNumber: ep.seasonNumber } },
-          create: { seriesId: id, seasonNumber: ep.seasonNumber, monitored: true },
-          update: {},
-        });
-        seasonMap.set(ep.seasonNumber, season.id);
-      }
-
-      const rawAirDate = ep.airDateUtc ?? ep.airDate;
-      await (deps.prisma as any).episode.upsert({
-        where: { tvdbId: ep.tvdbId ?? ep.id },
-        create: {
-          seriesId: id,
-          seasonId: seasonMap.get(ep.seasonNumber),
-          tvdbId: ep.tvdbId ?? ep.id,
-          seasonNumber: ep.seasonNumber,
-          episodeNumber: ep.episodeNumber,
-          title: ep.title ?? `Episode ${ep.episodeNumber}`,
-          airDateUtc: rawAirDate ? new Date(rawAirDate) : null,
-          overview: ep.overview,
-          monitored: true,
-        },
-        update: {
-          seriesId: id,
-          title: ep.title ?? `Episode ${ep.episodeNumber}`,
-          airDateUtc: rawAirDate ? new Date(rawAirDate) : null,
-          overview: ep.overview,
-          seasonId: seasonMap.get(ep.seasonNumber),
-        },
-      });
-    }
-
-    // Scan the folder on disk to link files to episodes
-    let filesLinked = 0;
-    if (seriesPath) {
-      try {
-        const scanner = new ExistingLibraryScanner();
-        const scanResult = await scanner.scan(seriesPath);
-        const variantRepo = new SubtitleVariantRepository(deps.prisma as any);
-
-        // Index episodes from DB by season/episode for O(1) lookup
-        const dbEpisodes = await (deps.prisma as any).episode.findMany({
-          where: { seriesId: id },
-          select: { id: true, seasonNumber: true, episodeNumber: true },
-        });
-        const epIndex = new Map<string, number>();
-        for (const e of dbEpisodes) {
-          epIndex.set(`${e.seasonNumber}x${e.episodeNumber}`, e.id);
-        }
-
-        for (const folder of scanResult.folders) {
-          for (const file of folder.files) {
-            const parsed = file.parsedInfo;
-            if (!parsed?.seasonNumber || !parsed.episodeNumbers?.length) continue;
-
-            for (const epNum of parsed.episodeNumbers) {
-              const epId = epIndex.get(`${parsed.seasonNumber}x${epNum}`);
-              if (!epId) continue;
-
-              await deps.prisma.episode.update({
-                where: { id: epId },
-                data: { path: file.path },
-              });
-
-              await variantRepo.upsertVariant({
-                mediaType: 'EPISODE',
-                episodeId: epId,
-                path: file.path,
-                fileSize: Number(file.size),
-              });
-
-              filesLinked++;
-            }
-          }
-        }
-      } catch (err) {
-        // Non-fatal: log but don't fail the rescan if the folder is unreadable
-        console.warn(`[Rescan] Could not scan folder "${seriesPath}":`, err);
-      }
-    }
-
-    const episodeCount = await (deps.prisma as any).episode.count({ where: { seriesId: id } });
+    const sync = await syncSeriesEpisodesFromMetadata(deps, id, seriesData, seriesPath);
 
     return sendSuccess(reply, {
       rescanned: true,
       id,
-      episodeCount,
-      filesLinked,
+      episodeCount: sync.episodeCount,
+      filesLinked: sync.filesLinked,
     });
   });
 
@@ -1530,5 +1548,88 @@ export function registerSeriesRoutes(
     }
 
     return sendSuccess(reply, { imported, failed, errors });
+  });
+
+  // --- Owner console #4 (2026-12-19): re-link a wrong metadata match to the right TVDB id.
+  // Episodes that the new show does not have are removed (their variants cascade) and the folder
+  // scan re-links the files to the new episodes by SxxEyy.
+  app.post('/api/series/:id/rematch', {
+    schema: {
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } },
+      },
+      body: {
+        type: 'object',
+        properties: {
+          tvdbId: { type: 'number', minimum: 1 },
+          tmdbId: { type: 'number', minimum: 1 },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    const id = parseIdParam((request.params as { id: string }).id, 'series');
+    const body = (request.body ?? {}) as { tvdbId?: number; tmdbId?: number };
+    const series = await (deps.prisma as any).series.findUnique({
+      where: { id },
+      select: { id: true, tvdbId: true, tmdbId: true, title: true, path: true },
+    });
+    assertFound(series, `Series ${id} not found`);
+
+    const targetTvdbId = typeof body.tvdbId === 'number' ? body.tvdbId : series.tvdbId;
+    if (!targetTvdbId || !Number.isInteger(targetTvdbId) || targetTvdbId < 1) {
+      throw new ValidationError('tvdbId is required to rematch a series');
+    }
+    if (!deps.metadataProvider?.getSeriesDetails) {
+      throw new ValidationError('Metadata provider is not configured');
+    }
+
+    const seriesData = await deps.metadataProvider.getSeriesDetails(targetTvdbId);
+    const details = seriesData.series as any;
+    const images = Array.isArray(details.images) ? details.images as Array<{ coverType?: string; url?: string }> : [];
+    const poster = images.find(image => String(image.coverType ?? '').toLowerCase() === 'poster');
+    const backdrop = images.find(image =>
+      ['backdrop', 'fanart', 'background'].includes(String(image.coverType ?? '').toLowerCase()));
+
+    const patch: Record<string, unknown> = { tvdbId: targetTvdbId };
+    if (typeof body.tmdbId === 'number' && body.tmdbId > 0) patch.tmdbId = body.tmdbId;
+    if (details.title) patch.title = details.title;
+    if (details.year !== undefined && details.year !== null) patch.year = details.year;
+    if (details.overview !== undefined) patch.overview = details.overview;
+    if (details.network) patch.network = details.network;
+    if (poster?.url) patch.posterUrl = poster.url;
+    if (backdrop?.url) patch.backdropUrl = backdrop.url;
+
+    await (deps.prisma as any).series.update({ where: { id }, data: patch });
+
+    // Remove episodes the new show does not have (MediaFileVariant cascades from Episode), so the
+    // old wrong match's episodes do not linger next to the corrected ones.
+    const newEpisodeIds = new Set<number>(
+      (seriesData.episodes ?? []).map((ep: any) => ep.tvdbId ?? ep.id),
+    );
+    const oldEpisodes: Array<{ id: number; tvdbId: number | null }> =
+      (await (deps.prisma as any).episode.findMany({
+        where: { seriesId: id },
+        select: { id: true, tvdbId: true },
+      })) ?? [];
+    const staleIds = oldEpisodes
+      .filter(ep => !newEpisodeIds.has(ep.tvdbId ?? -1))
+      .map(ep => ep.id);
+    if (staleIds.length > 0) {
+      await (deps.prisma as any).episode.deleteMany({ where: { id: { in: staleIds } } });
+    }
+
+    const sync = await syncSeriesEpisodesFromMetadata(deps, id, seriesData, series.path ?? '');
+
+    return sendSuccess(reply, {
+      id,
+      title: details.title ?? series.title,
+      tvdbId: targetTvdbId,
+      tmdbId: (patch.tmdbId as number | undefined) ?? series.tmdbId ?? null,
+      episodesUpdated: sync.episodesUpdated,
+      episodesRemoved: staleIds.length,
+      filesLinked: sync.filesLinked,
+    });
   });
 }

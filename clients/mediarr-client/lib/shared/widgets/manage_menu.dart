@@ -13,6 +13,7 @@ class ManageMenuAction {
     required this.onSelected,
     this.isDestructive = false,
     this.confirmLabel = 'Delete',
+    this.handlesConfirmation = false,
   });
 
   final String label;
@@ -26,6 +27,11 @@ class ManageMenuAction {
 
   /// Text of the confirming button in the confirmation dialog.
   final String confirmLabel;
+
+  /// When true the action opens its own confirmation (e.g. the Keep files / Delete files choice
+  /// dialog of owner console #4) instead of the shared Cancel/confirm AlertDialog. The action
+  /// still runs after the sheet is closed, like the shared confirmation.
+  final bool handlesConfirmation;
 }
 
 /// D-pad `Manage` menu for detail screens.
@@ -124,8 +130,15 @@ Future<void> showManageMenu(
                 ],
               ),
               const SizedBox(height: 8),
-              for (var index = 0; index < ordered.length; index++)
-                Padding(
+              // Scrollable: the movie/series Manage menus now carry up to six rows (monitor,
+              // rescan, fix match, ...) and used to overflow a 720-logical-px TV shield.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var index = 0; index < ordered.length; index++)
+                        Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: FocusableAction(
                     autofocus: index == 0,
@@ -138,7 +151,11 @@ Future<void> showManageMenu(
                         // Run the confirmation after the sheet is gone so the
                         // dialog is not dismissed with the sheet's route.
                         WidgetsBinding.instance.addPostFrameCallback((_) {
-                          unawaited(_confirmDestructive(context, action));
+                          if (action.handlesConfirmation) {
+                            action.onSelected();
+                          } else {
+                            unawaited(_confirmDestructive(context, action));
+                          }
                         });
                       } else {
                         action.onSelected();
@@ -185,6 +202,10 @@ Future<void> showManageMenu(
                     ),
                   ),
                 ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),

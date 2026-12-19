@@ -21,6 +21,8 @@ import '../playback/playback_navigation.dart';
 import '../playback/playback_queue.dart';
 import 'series_next_up.dart';
 import 'release_picker_screen.dart';
+import 'fix_match_screen.dart';
+import '../../shared/widgets/delete_choice_dialog.dart';
 
 class SeriesDetailScreen extends ConsumerStatefulWidget {
   const SeriesDetailScreen({super.key, required this.series});
@@ -446,10 +448,102 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
     }
   }
 
-  /// Deletes the series (confirmation lives in the API contract/server flow).
+  /// Deletes the series after the Keep files / Delete files / Cancel choice (owner console #4).
   Future<void> _deleteSeries() async {
+    final series = _detail ?? widget.series;
+    final choice = await showDeleteChoiceDialog(
+      context,
+      title: 'Delete series?',
+      message: '“${series.title}”\n\n'
+          'Keep files removes the series from Mediarr and leaves the video files on disk. '
+          'Delete files also deletes the video files and cannot be undone.',
+    );
+    if (!mounted || choice == DeleteChoice.cancel) return;
+    final deleteFiles = choice == DeleteChoice.deleteFiles;
     final client = ref.read(apiClientProvider.notifier);
-    await client.deleteSeries(widget.series.id);
+    try {
+      await client.deleteSeries(series.id, deleteFiles: deleteFiles);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete ${series.title}: $e')),
+        );
+      }
+      return;
+    }
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// Monitor / unmonitor the series (PATCH /api/series/:id/monitored), then reload the detail.
+  Future<void> _toggleMonitored() async {
+    final series = _detail ?? widget.series;
+    final next = !series.monitored;
+    final client = ref.read(apiClientProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await client.setSeriesMonitored(series.id, next);
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text(next ? 'Monitoring ${series.title}' : 'Unmonitored ${series.title}')),
+      );
+      await _loadDetail();
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not change monitoring: $e')),
+      );
+    }
+  }
+
+  /// Refetch metadata, upsert seasons/episodes and relink the folder (POST /api/series/:id/rescan).
+  Future<void> _rescanSeries() async {
+    final series = _detail ?? widget.series;
+    final client = ref.read(apiClientProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await client.rescanSeries(series.id);
+      final linked = result['filesLinked'];
+      final episodes = result['episodeCount'];
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Rescan finished'
+            '${episodes is num ? ' — $episodes episodes' : ''}'
+            '${linked is num ? ', $linked file(s) linked' : ''}',
+          ),
+        ),
+      );
+      await _loadDetail();
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(SnackBar(content: Text('Rescan failed: $e')));
+    }
+  }
+
+  /// Fix a wrong match: pick the right TVDB title, then reload the series on return.
+  Future<void> _fixMatch() async {
+    final series = _detail ?? widget.series;
+    final matched = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => FixMatchScreen(
+          kind: FixMatchKind.series,
+          id: series.id,
+          currentTitle: series.title,
+        ),
+      ),
+    );
+    if (!mounted || matched == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(content: Text('Matched to $matched')));
+    await _loadDetail();
   }
 
   @override
@@ -547,9 +641,27 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
               onSelected: () => unawaited(_requestMissingSeasons()),
             ),
             ManageMenuAction(
+              label: series.monitored ? 'Unmonitor series' : 'Monitor series',
+              icon: series.monitored
+                  ? Icons.notifications_off_outlined
+                  : Icons.notifications_active_outlined,
+              onSelected: () => unawaited(_toggleMonitored()),
+            ),
+            ManageMenuAction(
+              label: 'Rescan series',
+              icon: Icons.refresh,
+              onSelected: () => unawaited(_rescanSeries()),
+            ),
+            ManageMenuAction(
+              label: 'Fix match',
+              icon: Icons.find_replace,
+              onSelected: () => unawaited(_fixMatch()),
+            ),
+            ManageMenuAction(
               label: 'Delete series',
               icon: Icons.delete,
               isDestructive: true,
+              handlesConfirmation: true,
               onSelected: () => unawaited(_deleteSeries()),
             ),
           ],

@@ -19,6 +19,8 @@ import '../../shared/widgets/subtitle_badge.dart';
 import '../playback/playback_navigation.dart';
 import 'subtitle_search_sheet.dart';
 import 'release_picker_screen.dart';
+import '../../shared/widgets/delete_choice_dialog.dart';
+import 'fix_match_screen.dart';
 
 class MovieDetailScreen extends ConsumerStatefulWidget {
   const MovieDetailScreen({super.key, required this.movie});
@@ -34,6 +36,10 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   bool _loadingSubtitles = false;
   bool _subtitleError = false;
   PlaybackManifestResume? _resume;
+
+  /// The movie shown on screen. Starts as the tapped list row; refreshed after a monitor change,
+  /// a rescan or a fix-match (owner console #4, 2026-12-19).
+  late Movie _movie;
 
   /// FR-7: the primary Play/Resume action takes initial focus.
   ///
@@ -58,6 +64,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _movie = widget.movie;
     _loadSubtitles();
     _loadResume();
   }
@@ -65,10 +72,10 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   /// The movie's own playback position, so the action bar can say "Watched" or
   /// "38% · 5:00" instead of offering Play with no indication anything happened.
   Future<void> _loadResume() async {
-    if (!widget.movie.effectiveHasFile) return;
+    if (!_movie.effectiveHasFile) return;
     try {
       final manifest = await ref.read(apiClientProvider.notifier).getPlaybackManifest(
-            mediaId: widget.movie.id,
+            mediaId: _movie.id,
             type: 'movie',
           );
       if (mounted) setState(() => _resume = manifest?.resume);
@@ -78,14 +85,14 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   }
 
   Future<void> _loadSubtitles() async {
-    if (!widget.movie.effectiveHasFile) return;
+    if (!_movie.effectiveHasFile) return;
     setState(() {
       _loadingSubtitles = true;
       _subtitleError = false;
     });
     try {
       final client = ref.read(apiClientProvider.notifier);
-      final subtitles = await client.getMovieSubtitles(widget.movie.id);
+      final subtitles = await client.getMovieSubtitles(_movie.id);
       if (mounted) {
         setState(() {
           _subtitles = subtitles;
@@ -103,15 +110,24 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   }
 
   Future<void> _delete() async {
-    // Confirmation is owned by the shared ActionBar (_confirmDestructive), so this
-    // handler must only perform the delete when it is called.
+    // Owner console #4: the confirmation is our own keep-vs-delete-files choice (Cancel focused by
+    // default); the Manage menu defers to it via handlesConfirmation.
+    final choice = await showDeleteChoiceDialog(
+      context,
+      title: 'Delete movie?',
+      message: '“${_movie.title}”\n\n'
+          'Keep files removes the movie from Mediarr and leaves the video files on disk. '
+          'Delete files also deletes the video files and cannot be undone.',
+    );
+    if (!mounted || choice == DeleteChoice.cancel) return;
+    final deleteFiles = choice == DeleteChoice.deleteFiles;
     final client = ref.read(apiClientProvider.notifier);
     try {
-      await client.deleteMovie(widget.movie.id);
+      await client.deleteMovie(_movie.id, deleteFiles: deleteFiles);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete ${widget.movie.title}: $e')),
+          SnackBar(content: Text('Failed to delete ${_movie.title}: $e')),
         );
       }
       return;
@@ -121,8 +137,97 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
     }
   }
 
+  /// Monitor / unmonitor the movie (PATCH /api/movies/:id/monitored), then refresh the row so the
+  /// Manage label reflects the stored state.
+  Future<void> _toggleMonitored() async {
+    final next = !_movie.monitored;
+    final client = ref.read(apiClientProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await client.setMovieMonitored(_movie.id, next);
+      Movie? fresh;
+      try {
+        fresh = await client.getMovie(_movie.id);
+      } catch (_) {
+        fresh = null;
+      }
+      if (!mounted) return;
+      if (fresh != null) setState(() => _movie = fresh!);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text(next ? 'Monitoring ${_movie.title}' : 'Unmonitored ${_movie.title}')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not change monitoring: $e')),
+      );
+    }
+  }
+
+  /// Relink the movie folder's files as variants (POST /api/movies/:id/rescan).
+  Future<void> _rescan() async {
+    final client = ref.read(apiClientProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await client.rescanMovie(_movie.id);
+      final linked = result['filesLinked'];
+      Movie? fresh;
+      try {
+        fresh = await client.getMovie(_movie.id);
+      } catch (_) {
+        fresh = null;
+      }
+      if (!mounted) return;
+      if (fresh != null) setState(() => _movie = fresh!);
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            linked is num
+                ? 'Rescan finished — $linked file(s) linked'
+                : 'Rescan finished',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(
+        SnackBar(content: Text('Rescan failed: $e')),
+      );
+    }
+  }
+
+  /// Fix a wrong match: pick the right TMDB title, then reload the movie on return.
+  Future<void> _fixMatch() async {
+    final matched = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => FixMatchScreen(
+          kind: FixMatchKind.movie,
+          id: _movie.id,
+          currentTitle: _movie.title,
+        ),
+      ),
+    );
+    if (!mounted || matched == null) return;
+    final client = ref.read(apiClientProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    Movie? fresh;
+    try {
+      fresh = await client.getMovie(_movie.id);
+    } catch (_) {
+      fresh = null;
+    }
+    if (!mounted) return;
+    if (fresh != null) setState(() => _movie = fresh!);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(content: Text('Matched to $matched')));
+  }
+
   Future<void> _play({bool fromStart = false}) async {
-    final movie = widget.movie;
+    final movie = _movie;
     final apiClient = ref.read(apiClientProvider.notifier);
     final streamUrl = apiClient.getStreamUrl(movie.id, 'movie');
     await openFullscreenPlayback(
@@ -139,7 +244,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   }
 
   Future<void> _setWatched(bool watched) async {
-    final movie = widget.movie;
+    final movie = _movie;
     try {
       await ref.read(apiClientProvider.notifier).setWatched(
             mediaType: 'movie',
@@ -172,7 +277,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   /// Opens the release picker (API review item #1, 2026-12-19). Before this the search results
   /// were thrown away and `grabRelease` had no call site, so the owner could not choose a release.
   Future<void> _searchUpgrades() async {
-    final movie = widget.movie;
+    final movie = _movie;
     final grabbed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ReleasePickerScreen(
@@ -198,7 +303,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => SubtitleSearchSheet(
-        movieId: widget.movie.id,
+        movieId: _movie.id,
         onDownloaded: _loadSubtitles,
       ),
     );
@@ -222,7 +327,7 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final movie = widget.movie;
+    final movie = _movie;
 
     final actions = <ActionBarAction>[
       if (movie.effectiveHasFile)
@@ -258,15 +363,33 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
               onSelected: () => _setWatched(_resume?.isWatched != true),
             ),
             ManageMenuAction(
+              label: _movie.monitored ? 'Unmonitor movie' : 'Monitor movie',
+              icon: _movie.monitored
+                  ? Icons.notifications_off_outlined
+                  : Icons.notifications_active_outlined,
+              onSelected: () => unawaited(_toggleMonitored()),
+            ),
+            ManageMenuAction(
               label: 'Search upgrades',
               icon: Icons.upgrade,
               onSelected: () => unawaited(_searchUpgrades()),
             ),
             ManageMenuAction(
+              label: 'Rescan files',
+              icon: Icons.refresh,
+              onSelected: () => unawaited(_rescan()),
+            ),
+            ManageMenuAction(
+              label: 'Fix match',
+              icon: Icons.find_replace,
+              onSelected: () => unawaited(_fixMatch()),
+            ),
+            ManageMenuAction(
               label: 'Delete movie',
               icon: Icons.delete,
               isDestructive: true,
-              onSelected: _delete,
+              handlesConfirmation: true,
+              onSelected: () => unawaited(_delete()),
             ),
           ],
         ),

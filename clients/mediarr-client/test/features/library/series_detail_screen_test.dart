@@ -58,6 +58,10 @@ Future<void> tapManageAction(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   expect(find.text(label), findsOneWidget,
       reason: 'Manage must offer the "$label" action.');
+  // The Manage sheet scrolls now that it carries up to six rows; bring the action into view
+  // before tapping (owner console #4 added Monitor, Rescan and Fix match).
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
@@ -630,15 +634,12 @@ void main() {
               'untouched.',
         );
 
-        // Manage → Delete series again → confirm → API call recorded.
+        // Manage → Delete series again → Delete files → API call recorded with deleteFiles=true.
         await tapManageAction(tester, 'Delete series');
         expect(find.byType(AlertDialog), findsOneWidget);
-        final confirmButton = find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Delete'),
-        );
-        expect(confirmButton, findsOneWidget);
-        await tester.tap(confirmButton);
+        expect(find.text('Keep files'), findsOneWidget);
+        expect(find.text('Delete files'), findsOneWidget);
+        await tester.tap(find.text('Delete files'));
         await tester.pumpAndSettle();
         expect(
           find.byType(AlertDialog),
@@ -654,8 +655,53 @@ void main() {
               'Confirming Delete Series must call deleteSeries(1) on the '
               'API client — the loaded series.id from the fixture.',
         );
+        expect(fakeClient.deleteSeriesDeleteFilesCalls, [true],
+            reason: 'Delete files must send deleteFiles=true.');
       },
     );
+
+    testWidgets('Delete → Keep files sends deleteFiles=false', (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Delete series');
+      await tester.tap(find.text('Keep files'));
+      await tester.pumpAndSettle();
+
+      expect(fakeClient.deleteSeriesCalls, [1]);
+      expect(fakeClient.deleteSeriesDeleteFilesCalls, [false],
+          reason: 'Keep files must send deleteFiles=false explicitly.');
+    });
+
+    testWidgets('Manage → Unmonitor series toggles monitoring', (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Unmonitor series');
+
+      expect(fakeClient.setSeriesMonitoredCalls, [(id: 1, monitored: false)]);
+      expect(find.textContaining('Unmonitored Breaking Bad'), findsOneWidget);
+    });
+
+    testWidgets('Manage → Rescan series calls the rescan endpoint and reports', (tester) async {
+      fakeClient.rescanSeriesResult = const {'episodeCount': 2, 'filesLinked': 2};
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Rescan series');
+
+      expect(fakeClient.rescanSeriesCalls, [1]);
+      expect(find.textContaining('Rescan finished — 2 episodes, 2 file(s) linked'), findsOneWidget);
+    });
+
+    testWidgets('Manage → Fix match opens the metadata search prefilled with the title',
+        (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Fix match');
+
+      expect(find.text('Fix match'), findsOneWidget);
+      expect(find.textContaining('Currently matched to: Breaking Bad'), findsOneWidget);
+      expect(fakeClient.metadataSearchCalls.single.query, 'Breaking Bad');
+      expect(fakeClient.metadataSearchCalls.single.mediaType, 'TV');
+    });
   testWidgets('with nothing in progress, the CTA is the first unwatched episode',
       (tester) async {
     final series = Series(

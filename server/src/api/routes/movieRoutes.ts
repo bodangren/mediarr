@@ -659,6 +659,66 @@ export function registerMovieRoutes(
     });
   });
 
+  // --- Owner console #4 (2026-12-19): re-link a wrong metadata match to the right TMDB id.
+  // Files and the movie's path are untouched; only identity + metadata change so a later rescan
+  // relinks the files under the corrected title.
+  app.post('/api/movies/:id/rematch', {
+    schema: {
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } },
+      },
+      body: {
+        type: 'object',
+        required: ['tmdbId'],
+        properties: { tmdbId: { type: 'number', minimum: 1 } },
+      },
+    },
+  }, async (request, reply) => {
+    const id = parseIdParam((request.params as { id: string }).id, 'movie');
+    const body = (request.body ?? {}) as { tmdbId?: number };
+    const tmdbId = typeof body.tmdbId === 'number' ? body.tmdbId : 0;
+    if (!Number.isInteger(tmdbId) || tmdbId < 1) {
+      throw new ValidationError('tmdbId must be a positive integer');
+    }
+    if (!deps.metadataProvider?.getMediaDetails) {
+      throw new ValidationError('Metadata provider is not configured');
+    }
+    const movie = await (deps.prisma as any).movie.findUnique({
+      where: { id },
+      select: { id: true, tmdbId: true, title: true },
+    });
+    assertFound(movie, `Movie ${id} not found`);
+
+    const details = await deps.metadataProvider.getMediaDetails({ mediaType: 'MOVIE', tmdbId });
+    const images = Array.isArray((details as any).images)
+      ? ((details as any).images as Array<{ coverType?: string; url?: string }>)
+      : [];
+    const poster = images.find(image => String(image.coverType ?? '').toLowerCase() === 'poster');
+    const backdrop = images.find(image =>
+      ['backdrop', 'fanart', 'background'].includes(String(image.coverType ?? '').toLowerCase()));
+
+    const patch: Record<string, unknown> = { tmdbId };
+    if (details.title) patch.title = details.title;
+    if (details.year !== undefined && details.year !== null) patch.year = details.year;
+    if (details.overview !== undefined) patch.overview = details.overview;
+    if (details.imdbId) patch.imdbId = details.imdbId;
+    if (poster?.url) patch.posterUrl = poster.url;
+    if (backdrop?.url) patch.backdropUrl = backdrop.url;
+
+    await (deps.prisma as any).movie.update({ where: { id }, data: patch });
+
+    return sendSuccess(reply, {
+      id,
+      title: details.title ?? movie.title,
+      tmdbId,
+      year: details.year ?? null,
+      posterUrl: poster?.url ?? null,
+      episodesUpdated: 0,
+    });
+  });
+
   // =====================
   // Bulk Update Routes
   // =====================

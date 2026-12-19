@@ -55,6 +55,10 @@ Future<void> tapManageAction(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   expect(find.text(label), findsOneWidget,
       reason: 'Manage must offer the "$label" action.');
+  // The Manage sheet scrolls now that it carries up to six rows; bring the action into view
+  // before tapping (owner console #4 added Monitor, Rescan and Fix match).
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
@@ -270,29 +274,70 @@ void main() {
         expect(fakeClient.deleteMovieCalls, isEmpty,
             reason: 'Cancelling must not delete the movie.');
 
-        // Manage → Delete movie again → confirm → dialog dismissed, API called.
+        // Manage → Delete movie again → Keep files → dialog dismissed, API called with
+        // deleteFiles=false (owner console #4: the choice is explicit, safe default Keep files).
         await tapManageAction(tester, 'Delete movie');
         expect(find.byType(AlertDialog), findsOneWidget);
-        final confirmButton = find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Delete'),
-        );
-        expect(confirmButton, findsOneWidget);
-        await tester.tap(confirmButton);
+        expect(find.text('Keep files'), findsOneWidget);
+        expect(find.text('Delete files'), findsOneWidget);
+        await tester.tap(find.text('Keep files'));
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing,
             reason:
                 'Confirm must dismiss the dialog AND fire the underlying API '
                 'call exactly once.');
-        // This assertion is the point of the test. Without it the test passed
-        // against an empty `onPressed: () {}` placeholder — the dialog opened
-        // and closed while nothing was ever deleted.
         expect(fakeClient.deleteMovieCalls, equals(<int>[inception.id]),
             reason:
                 'Confirming Delete must call DELETE /api/movies/:id exactly '
                 'once for the displayed movie.');
+        expect(fakeClient.deleteMovieDeleteFilesCalls, equals(<bool>[false]),
+            reason: 'Keep files must send deleteFiles=false explicitly.');
       },
     );
+
+    testWidgets('Delete → Delete files sends deleteFiles=true', (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Delete movie');
+      expect(find.text('Delete files'), findsOneWidget);
+      await tester.tap(find.text('Delete files'));
+      await tester.pumpAndSettle();
+
+      expect(fakeClient.deleteMovieCalls, equals(<int>[inception.id]));
+      expect(fakeClient.deleteMovieDeleteFilesCalls, equals(<bool>[true]),
+          reason: 'Delete files must send deleteFiles=true so the server removes the files too.');
+    });
+
+    testWidgets('Manage → Unmonitor movie toggles monitoring', (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Unmonitor movie');
+
+      expect(fakeClient.setMovieMonitoredCalls, [(id: 7, monitored: false)]);
+      expect(find.textContaining('Unmonitored Inception'), findsOneWidget);
+    });
+
+    testWidgets('Manage → Rescan files calls the rescan endpoint and reports', (tester) async {
+      fakeClient.rescanMovieResult = const {'filesLinked': 3};
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Rescan files');
+
+      expect(fakeClient.rescanMovieCalls, [7]);
+      expect(find.textContaining('Rescan finished — 3 file(s) linked'), findsOneWidget);
+    });
+
+    testWidgets('Manage → Fix match opens the metadata search prefilled with the title',
+        (tester) async {
+      await pumpDetail(tester);
+
+      await tapManageAction(tester, 'Fix match');
+
+      expect(find.text('Fix match'), findsOneWidget);
+      expect(find.textContaining('Currently matched to: Inception'), findsOneWidget);
+      expect(fakeClient.metadataSearchCalls.single.query, 'Inception');
+      expect(fakeClient.metadataSearchCalls.single.mediaType, 'MOVIE');
+    });
 
     testWidgets(
       'Search Upgrades action opens the release picker',

@@ -18,13 +18,27 @@ class SearchResult {
   final String mediaType;
 
   factory SearchResult.fromJson(Map<String, dynamic> json) {
+    // /api/search returns `images: [{coverType, url}]` rather than posterUrl.
+    String? poster = json['posterUrl'] as String?;
+    if (poster == null && json['images'] is List) {
+      for (final image in json['images'] as List) {
+        if (image is Map &&
+            '${image['coverType'] ?? ''}'.toLowerCase() == 'poster') {
+          final url = image['url'];
+          if (url is String && url.isNotEmpty) {
+            poster = url;
+            break;
+          }
+        }
+      }
+    }
     return SearchResult(
       tmdbId: json['tmdbId'] as int? ?? 0,
       tvdbId: json['tvdbId'] as int? ?? 0,
       title: json['title'] as String? ?? 'Unknown',
       year: json['year'] as int?,
       overview: json['overview'] as String?,
-      posterUrl: json['posterUrl'] as String?,
+      posterUrl: poster,
       mediaType: json['mediaType'] as String? ?? 'movie',
     );
   }

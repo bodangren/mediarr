@@ -1396,13 +1396,64 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
   }
 
   /// Delete a series by ID.
-  Future<void> deleteSeries(int seriesId) async {
-    await _dio.delete('/api/series/$seriesId');
+  ///
+  /// [deleteFiles] is always sent explicitly (owner console #4, 2026-12-19): the TV's delete dialog
+  /// asks Keep files / Delete files / Cancel and the client default is the safe one (keep files).
+  Future<void> deleteSeries(int seriesId, {bool deleteFiles = false}) async {
+    await _dio.delete(
+      '/api/series/$seriesId',
+      queryParameters: {'deleteFiles': deleteFiles},
+    );
   }
 
-  /// Delete a movie by ID.
-  Future<void> deleteMovie(int movieId) async {
-    await _dio.delete('/api/movies/$movieId');
+  /// Delete a movie by ID (see [deleteSeries] for [deleteFiles]).
+  Future<void> deleteMovie(int movieId, {bool deleteFiles = false}) async {
+    await _dio.delete(
+      '/api/movies/$movieId',
+      queryParameters: {'deleteFiles': deleteFiles},
+    );
+  }
+
+  /// Monitor / unmonitor one movie (PATCH /api/movies/:id/monitored).
+  Future<void> setMovieMonitored(int movieId, bool monitored) async {
+    await _dio.patch('/api/movies/$movieId/monitored', data: {'monitored': monitored});
+  }
+
+  /// Monitor / unmonitor one series (PATCH /api/series/:id/monitored).
+  Future<void> setSeriesMonitored(int seriesId, bool monitored) async {
+    await _dio.patch('/api/series/$seriesId/monitored', data: {'monitored': monitored});
+  }
+
+  /// Relink a movie folder's files as variants without touching metadata.
+  Future<Map<String, dynamic>> rescanMovie(int movieId) async {
+    final response = await _dio.post('/api/movies/$movieId/rescan');
+    final data = response.data == null ? null : _unwrap(response.data);
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Refetch a series' metadata, upsert seasons/episodes and relink files.
+  Future<Map<String, dynamic>> rescanSeries(int seriesId) async {
+    final response = await _dio.post('/api/series/$seriesId/rescan');
+    final data = response.data == null ? null : _unwrap(response.data);
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Fix a wrong match: point the movie at another TMDB id and refresh its metadata.
+  Future<Map<String, dynamic>> rematchMovie(int movieId, {required int tmdbId}) async {
+    final response = await _dio.post('/api/movies/$movieId/rematch', data: {'tmdbId': tmdbId});
+    final data = response.data == null ? null : _unwrap(response.data);
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Fix a wrong match: point the series at another TVDB/TMDB id, replace its episodes and relink.
+  Future<Map<String, dynamic>> rematchSeries(int seriesId, {int? tvdbId, int? tmdbId}) async {
+    final body = <String, dynamic>{
+      if (tvdbId != null) 'tvdbId': tvdbId,
+      if (tmdbId != null) 'tmdbId': tmdbId,
+    };
+    final response = await _dio.post('/api/series/$seriesId/rematch', data: body);
+    final data = response.data == null ? null : _unwrap(response.data);
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
   }
 
   /// Grab a specific release by GUID and indexer ID.

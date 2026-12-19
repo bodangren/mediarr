@@ -32,8 +32,10 @@ auto-next resume carryover). The HUD **look** was unchanged; the remaining usabi
   in between). Arrow walks both answers.
 - The ±10 s row buttons and the seek-bar Left/Right scrub raise the position toast (`+10s · 00:27`).
 - Phase 2: an **Audio** control that opens a track picker (list from `state.audioTracks`,
-  `selectAudio(i)`, Back closes, focus returns to the HUD) and a **Restart** control
-  (`seekTo(Duration.zero)`).
+  `selectAudio(i)`, Back closes, focus returns to the HUD), a **Restart** control
+  (`seekTo(Duration.zero)`), and the **YouTube resume fix** found during the 1.4.15 check: a
+  tapped YouTube card that shows `Resume · 8:35` must open at its own saved position
+  (`openYoutubePlayback` currently passes no `resumeFrom`; queued items keep 0).
 
 ## Deferred in this round
 
@@ -47,6 +49,6 @@ auto-next resume carryover). The HUD **look** was unchanged; the remaining usabi
 - Red/green tests for the safe end-screen defaults (the old focus tests now assert Cancel and
   Back), the row labels and the next-up preview; all playback tests + full `flutter test --no-pub`
   + `flutter analyze --no-pub` clean.
-- Shipped as APK **1.4.15 / 173** (build, publish, install in an idle window, HOME re-assert) and
-  verified on the TV: labels visible, next preview, Up Next/Cancel and Completed/Back focus,
-  audio track switch, Restart; then archived.
+- Phase 1 shipped as APK **1.4.15 / 173** (build, publish, install in an idle window, HOME
+  re-assert) and verified on the TV: labels visible, next preview, Up Next/Cancel and
+  Completed/Back focus. Phase 2 (Audio picker, Restart) follows as **1.4.16 / 174**; then archived.

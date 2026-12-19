@@ -51,4 +51,6 @@ auto-next resume carryover). The HUD **look** was unchanged; the remaining usabi
   + `flutter analyze --no-pub` clean.
 - Phase 1 shipped as APK **1.4.15 / 173** (build, publish, install in an idle window, HOME
   re-assert) and verified on the TV: labels visible, next preview, Up Next/Cancel and
-  Completed/Back focus. Phase 2 (Audio picker, Restart) follows as **1.4.16 / 174**; then archived.
+  Completed/Back focus. Phase 2 (Audio picker, Restart, YouTube resume) shipped as **1.4.16 / 174**
+  and **1.4.17 / 175** (the TV check on 1.4.16 found the dimmed HUD still rendered behind the
+  Audio dialog; 1.4.17 unmounts it) and verified on the TV; then archived.

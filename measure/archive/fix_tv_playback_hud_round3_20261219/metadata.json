@@ -1,0 +1,35 @@
+{
+  "track": "fix_tv_playback_hud_round3_20261219",
+  "title": "Playback HUD round 3 \u2014 labels, next-up preview, safe end-screen defaults, audio picker, restart, YouTube resume (1.4.15\u20131.4.17)",
+  "phases": 4,
+  "actual_tasks": 8,
+  "completed_tasks": 8,
+  "checkpoints": [
+    "a7063e2d",
+    "4d744528",
+    "05181cfe",
+    "05181cfe"
+  ],
+  "commits": [
+    "a7063e2d",
+    "4d744528",
+    "816df8d8",
+    "b1354f6d",
+    "05181cfe"
+  ],
+  "client_builds": [
+    "1.4.15 / 173 (5e41e4e8\u2026)",
+    "1.4.16 / 174 (89b70e00\u2026)",
+    "1.4.17 / 175 (6d63b16d\u2026)"
+  ],
+  "verification": [
+    "device-20261107/tv-verify-1.4.15-hud-round3.md",
+    "device-20261107/tv-verify-1.4.16-hud-round3-audio-restart.md"
+  ],
+  "screenshots": [
+    "device-20261107/screenshots/after-1.4.15/",
+    "device-20261107/screenshots/after-1.4.16/"
+  ],
+  "archived_at": "2026-12-19",
+  "follow_up": "Not reached on device: Up Next Cancel focus, audio track switch itself (tests). Remaining HUD backlog: auto-hide 8 s + thin progress line while hidden, one-press CC on/off, pause/dim/screensaver question, YouTube stale 'N new' count."
+}

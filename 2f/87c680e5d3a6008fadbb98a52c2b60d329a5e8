@@ -1,0 +1,1 @@
+Owner console #1 (feature_tv_owner_console_20261219): release picker + Grab from Movie/Series detail (searchReleases results now selectable via grabRelease), Wanted & missing TV screen (getWanted/autoSearchMedia/searchAllWanted) reached from Settings → Manage; new WantedItem/WantedList; tests; no backend change.

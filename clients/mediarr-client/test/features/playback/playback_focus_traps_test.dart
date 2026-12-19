@@ -180,15 +180,17 @@ void main() {
       await complete(tester);
 
       expect(find.text('Up Next'), findsOneWidget);
-      expect(_focusedLabel(), contains('Play now'));
-
-      await _press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusedLabel(), contains('Cancel'));
-      expectVisibleFocus('arrow Right on the Up Next card');
+      expect(_focusedLabel(), contains('Cancel'),
+          reason: 'Safe default (HUD round 3): Cancel holds focus, so a stray '
+              'Select never starts the next episode.');
 
       await _press(tester, LogicalKeyboardKey.arrowLeft);
       expect(_focusedLabel(), contains('Play now'));
       expectVisibleFocus('arrow Left on the Up Next card');
+
+      await _press(tester, LogicalKeyboardKey.arrowRight);
+      expect(_focusedLabel(), contains('Cancel'));
+      expectVisibleFocus('arrow Right on the Up Next card');
     });
 
     testWidgets('arrows walk the prompt when the HUD already auto-hid',
@@ -203,13 +205,13 @@ void main() {
       expect(find.text('Up Next'), findsOneWidget);
       final seeksBefore = player.seekCalls.length;
 
-      await _press(tester, LogicalKeyboardKey.arrowRight);
+      await _press(tester, LogicalKeyboardKey.arrowLeft);
 
       expect(
         _focusedLabel(),
-        contains('Cancel'),
-        reason: 'With the HUD hidden, Right must still move focus from Play now '
-            'to Cancel instead of being consumed as a seek.',
+        contains('Play now'),
+        reason: 'With the HUD hidden, Left must still move focus from Cancel '
+            'to Play now instead of being consumed as a seek.',
       );
       expectVisibleFocus('arrow Right with the HUD hidden');
       expect(
@@ -237,9 +239,10 @@ void main() {
       expect(find.text('Playback Complete'), findsOneWidget);
       expect(
         _focusedLabel(),
-        contains('Replay'),
-        reason: 'Back must land focus on the completed overlay\'s Replay, not '
-            'on the playback root (invisible) or controls hidden behind it.',
+        contains('Back'),
+        reason: 'Back must land focus on the completed overlay\'s Back (safe '
+            'default, HUD round 3), not on the playback root (invisible) or '
+            'controls hidden behind it.',
       );
       expectVisibleFocus('Back from the Up Next prompt');
     });
@@ -290,17 +293,18 @@ void main() {
       await complete(tester);
 
       expect(find.text('Playback Complete'), findsOneWidget);
-      expect(_focusedLabel(), contains('Replay'));
-
-      await _press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusedLabel(), contains('Next Episode'));
-      expectVisibleFocus('Right to Next Episode');
-
-      await _press(tester, LogicalKeyboardKey.arrowRight);
-      expect(_focusedLabel(), contains('Back'));
-      expectVisibleFocus('Right to Back');
+      expect(_focusedLabel(), contains('Back'),
+          reason: 'Safe default (HUD round 3): Back/leave holds focus.');
 
       await _press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(_focusedLabel(), contains('Next Episode'));
+      expectVisibleFocus('Left to Next Episode');
+
+      await _press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(_focusedLabel(), contains('Replay'));
+      expectVisibleFocus('Left to Replay');
+
+      await _press(tester, LogicalKeyboardKey.arrowRight);
       expect(_focusedLabel(), contains('Next Episode'));
     });
 
@@ -311,7 +315,7 @@ void main() {
       await complete(tester);
 
       expect(find.text('Playback Complete'), findsOneWidget);
-      expect(_focusedLabel(), contains('Replay'));
+      expect(_focusedLabel(), contains('Back'));
 
       await _press(tester, LogicalKeyboardKey.escape);
       await tester.pump(const Duration(milliseconds: 500));
@@ -332,13 +336,13 @@ void main() {
       await hideHud(tester);
       await complete(tester);
 
-      expect(_focusedLabel(), contains('Replay'));
+      expect(_focusedLabel(), contains('Back'));
 
       await _press(tester, LogicalKeyboardKey.mediaPlayPause);
 
       expect(
         _focusedLabel(),
-        contains('Replay'),
+        contains('Back'),
         reason: 'A remote Play/Pause press while the completed overlay is up '
             'must not mount the transport HUD behind it and steal focus.',
       );

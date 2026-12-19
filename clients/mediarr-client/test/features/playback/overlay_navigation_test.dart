@@ -255,9 +255,10 @@ void main() {
       expect(find.text('Up Next'), findsOneWidget);
       expect(
         focusedText(),
-        contains('Play now'),
-        reason: 'When the Up Next card appears, its "Play now" control must '
-            'hold focus, so a remote user can choose Play now or Cancel. '
+        contains('Cancel'),
+        reason: 'When the Up Next card appears, its "Cancel" control holds '
+            'focus (safe default, HUD round 3), so a stray Select never starts '
+            'the next episode; Play now is one Left press away. '
             'Now on "${focusLabel()}" with text "${focusedText()}".',
       );
     });
@@ -273,9 +274,10 @@ void main() {
       expect(find.text('Playback Complete'), findsOneWidget);
       expect(
         focusedText(),
-        contains('Replay'),
+        contains('Back'),
         reason: 'When playback completes, the completed overlay must hold '
-            'focus (Replay / Next / Back). Now on "${focusLabel()}" with '
+            'focus, safely on Back/leave (HUD round 3), with Replay / Next one '
+            'Left press away. Now on "${focusLabel()}" with '
             'text "${focusedText()}".',
       );
     });

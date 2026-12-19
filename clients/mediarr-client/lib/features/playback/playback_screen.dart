@@ -450,6 +450,15 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
     return '';
   }
 
+  /// One-line HUD preview of what skip-next / Up Next will play.
+  String? get _nextUpLabel {
+    final episode = _nextEpisodeItem;
+    if (episode != null) return 'Next: ${episode.label} · ${episode.title}';
+    final youtube = _nextYoutubeItem;
+    if (youtube != null) return 'Next: ${youtube.title}';
+    return null;
+  }
+
   /// FR-3: autoplay applies to episodes and to a YouTube "Play all", and only
   /// when the viewer left the setting on.
   ///
@@ -1051,6 +1060,7 @@ class _PlaybackScreenState extends ConsumerState<PlaybackScreen> {
                 title: playbackState.mediaTitle ?? _resolvedTitle,
                 onStop: _exitPlayback,
                 onShowSubtitlePicker: _openSubtitlePicker,
+                nextLabel: _nextUpLabel,
                 // FR-3: a real skip-next when the queue has an item.
                 nextEpisode:
                     widget.nextEpisode ?? (_hasNext ? _advanceToNext : null),
@@ -1226,7 +1236,6 @@ class _UpNextCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       FocusableAction(
-                        autofocus: true,
                         variant: FocusableActionVariant.button,
                         borderRadius: 8,
                         onSelect: onPlayNow,
@@ -1251,6 +1260,11 @@ class _UpNextCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 16),
                       FocusableAction(
+                        // Safe default (HUD round 3, 2026-12-19): Cancel holds focus,
+                        // so a stray Select never starts the next episode; the
+                        // countdown still starts it on its own and Play now is one
+                        // Left press away.
+                        autofocus: true,
                         variant: FocusableActionVariant.button,
                         borderRadius: 8,
                         onSelect: onCancel,
@@ -1414,12 +1428,16 @@ class _TransportOverlay extends StatefulWidget {
     required this.onStop,
     required this.onShowSubtitlePicker,
     this.nextEpisode,
+    this.nextLabel,
   });
 
   final PlaybackState state;
   final PlaybackService service;
   final String title;
   final VoidCallback onStop;
+
+  /// One-line "Next: S02E07 · No Exit" preview under the title (HUD round 3).
+  final String? nextLabel;
 
   /// Opens the subtitle picker, which the parent renders inside the playback
   /// Stack so the flow keeps one focus owner and one key handler (FR-4).
@@ -1486,14 +1504,32 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (widget.nextLabel != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                widget.nextLabel!,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     // Owner request 2026-11-19: the wall clock rides the player
@@ -1576,9 +1612,9 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                       focusPadding: 6,
                       onSelect: service.togglePlayPause,
                       onArrowLeft: () =>
-                          service.seekRelative(const Duration(seconds: -10)),
+                          service.seekWithFeedback(const Duration(seconds: -10)),
                       onArrowRight: () =>
-                          service.seekRelative(const Duration(seconds: 10)),
+                          service.seekWithFeedback(const Duration(seconds: 10)),
                       child: _SeekBar(state: state, service: service),
                     ),
                     const SizedBox(height: 8),
@@ -1625,14 +1661,16 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         _IconActionButton(
                           icon: Icons.replay_10,
-                          onPressed: () => service.seekRelative(
+                          label: 'Back 10s',
+                          onPressed: () => service.seekWithFeedback(
                             const Duration(seconds: -10),
                           ),
                         ),
-                        const SizedBox(width: 32),
+                        const SizedBox(width: 18),
                         _IconActionButton(
                           // Buffering is an active session, not a pause: a Play
                           // triangle there invited a restart press (UI review
@@ -1641,6 +1679,10 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                                   state.status == PlaybackStatus.buffering)
                               ? Icons.pause_circle_filled
                               : Icons.play_circle_filled,
+                          label: (state.status == PlaybackStatus.playing ||
+                                  state.status == PlaybackStatus.buffering)
+                              ? 'Pause'
+                              : 'Play',
                           size: 104,
                           color: MediarrColors.accentPrimary,
                           // Entry focus belongs on the one control a viewer
@@ -1648,24 +1690,28 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                           autofocus: true,
                           onPressed: service.togglePlayPause,
                         ),
-                        const SizedBox(width: 32),
+                        const SizedBox(width: 18),
                         _IconActionButton(
                           icon: Icons.forward_10,
-                          onPressed: () =>
-                              service.seekRelative(const Duration(seconds: 10)),
+                          label: 'Forward 10s',
+                          onPressed: () => service.seekWithFeedback(
+                            const Duration(seconds: 10),
+                          ),
                         ),
                         if (nextEpisode != null) ...[
-                          const SizedBox(width: 24),
+                          const SizedBox(width: 18),
                           _IconActionButton(
                             icon: Icons.skip_next,
+                            label: 'Next',
                             onPressed: nextEpisode!,
                           ),
                         ],
-                        const SizedBox(width: 32),
+                        const SizedBox(width: 18),
                         _IconActionButton(
                           icon: state.selectedSubtitleIndex == null
                               ? Icons.closed_caption_off
                               : Icons.closed_caption,
+                          label: 'Subtitles',
                           color: state.selectedSubtitleIndex == null
                               ? Colors.white54
                               : Colors.white,
@@ -1674,7 +1720,7 @@ class _TransportOverlayState extends State<_TransportOverlay> {
                               : 'Subtitles on',
                           onPressed: widget.onShowSubtitlePicker,
                         ),
-                        const SizedBox(width: 28),
+                        const SizedBox(width: 20),
                         // The one deliberate exit: Back steps back (hide HUD, then leave), so
                         // Stop is the visible on-screen exit in the primary row (2026-12-19).
                         FocusableAction(
@@ -1890,6 +1936,7 @@ class _IconActionButton extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.tooltip,
+    this.label,
     this.size = 64,
     this.color = Colors.white,
     this.autofocus = false,
@@ -1898,6 +1945,10 @@ class _IconActionButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
   final String? tooltip;
+
+  /// Visible caption under the icon (HUD round 3, 2026-12-19): the transport row
+  /// was icon-only apart from Stop, so a viewer had to guess what Select would do.
+  final String? label;
   final double size;
   final Color color;
   final bool autofocus;
@@ -1910,18 +1961,33 @@ class _IconActionButton extends StatelessWidget {
       variant: FocusableActionVariant.button,
       borderRadius: 8,
       scale: 1.04,
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        // The Material IconButton is pointer affordance only (F14: one focus
-        // cue). Without ExcludeFocus it is a second traversal stop inside the
-        // FocusableAction and D-pad presses land in the wrong layer.
-        child: ExcludeFocus(
-          child: IconButton(
-            tooltip: tooltip,
-            icon: Icon(icon, color: color, size: size),
-            onPressed: onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            // The Material IconButton is pointer affordance only (F14: one focus
+            // cue). Without ExcludeFocus it is a second traversal stop inside the
+            // FocusableAction and D-pad presses land in the wrong layer.
+            child: ExcludeFocus(
+              child: IconButton(
+                tooltip: tooltip ?? label,
+                icon: Icon(icon, color: color, size: size),
+                onPressed: onPressed,
+              ),
+            ),
           ),
-        ),
+          if (label != null)
+            Text(
+              label!,
+              style: TextStyle(
+                color: color == Colors.white54 ? Colors.white54 : Colors.white70,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1965,7 +2031,7 @@ class _SeekBar extends StatelessWidget {
 ///
 /// The raw "-5s … Reset" row used to sit unexplained under the transport and
 /// collided with the subtitle line (owner: "what is that for?"). It is now a
-/// labelled **Sync** toggle whose panel opens under the top bar.
+/// labelled **Sync subtitles** toggle whose panel opens under the top bar.
 class _SyncToggle extends StatelessWidget {
   const _SyncToggle({
     required this.open,
@@ -1980,8 +2046,8 @@ class _SyncToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = delay == Duration.zero
-        ? 'Sync'
-        : 'Sync ${delay.inMilliseconds > 0 ? '+' : ''}'
+        ? 'Sync subtitles'
+        : 'Sync subtitles ${delay.inMilliseconds > 0 ? '+' : ''}'
             '${(delay.inMilliseconds / 1000).toStringAsFixed(1)}s';
     return FocusableAction(
       variant: FocusableActionVariant.button,
@@ -2163,7 +2229,6 @@ class _CompletedOverlay extends StatelessWidget {
                 spacing: 12,
                 children: [
                   FocusableAction(
-                    autofocus: true,
                     onSelect: onReplay,
                     variant: FocusableActionVariant.button,
                     borderRadius: 6,
@@ -2209,6 +2274,10 @@ class _CompletedOverlay extends StatelessWidget {
                   ],
                   const SizedBox(width: 12),
                   FocusableAction(
+                    // Safe default (HUD round 3, 2026-12-19): Back/leave holds focus on
+                    // the finished screen, so a stray Select does not replay the item;
+                    // Replay is two Left presses away.
+                    autofocus: true,
                     onSelect: onBack,
                     variant: FocusableActionVariant.button,
                     borderRadius: 6,

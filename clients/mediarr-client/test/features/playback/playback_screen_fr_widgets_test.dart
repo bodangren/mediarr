@@ -46,7 +46,7 @@ Future<void> openSyncControls(WidgetTester tester) async {
   // Idempotent: the group's pumpScreen may already have opened the panel, and
   // tapping the toggle again would close it.
   if (find.text('-5s').evaluate().isNotEmpty) return;
-  final sync = find.text('Sync');
+  final sync = find.text('Sync subtitles');
   if (sync.evaluate().isNotEmpty) {
     await tester.tap(sync.first);
     await tester.pump();
@@ -324,7 +324,7 @@ void main() {
       // The subtitle nudge row is now behind the labelled Sync disclosure
       // (UX review 2026-11-07); open it so these FR-7 tests exercise the
       // controls they assert on.
-      final sync = find.text('Sync');
+      final sync = find.text('Sync subtitles');
       if (sync.evaluate().isNotEmpty) {
         await tester.tap(sync.first);
         await tester.pump();

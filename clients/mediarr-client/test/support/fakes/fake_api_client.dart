@@ -1032,4 +1032,61 @@ class FakeMediarrApiClient extends MediarrApiClient {
     musicDeleteTrackCalls.add(id);
     if (musicDeleteTrackError != null) throw musicDeleteTrackError!;
   }
+
+  // --- Subtitle maintenance (owner console #6, 2026-12-20) ---
+
+  List<SeriesSubtitleEpisode> seriesSubtitlesReturn = const [];
+  Object? subtitleMaintenanceError;
+  final List<int> deleteSubtitleTrackCalls = [];
+  final List<int> scanSubtitleCalls = [];
+  final List<int> matchSidecarCalls = [];
+  final List<int> syncSubtitleCalls = [];
+
+  @override
+  Future<List<SeriesSubtitleEpisode>> getSeriesSubtitleInventory(int seriesId) async {
+    if (subtitleMaintenanceError != null) throw subtitleMaintenanceError!;
+    return seriesSubtitlesReturn;
+  }
+
+  @override
+  Future<void> deleteSubtitleTrack(int id) async {
+    deleteSubtitleTrackCalls.add(id);
+    if (subtitleMaintenanceError != null) throw subtitleMaintenanceError!;
+  }
+
+  @override
+  Future<Map<String, dynamic>> scanMovieSubtitles(int movieId) async {
+    scanSubtitleCalls.add(movieId);
+    return {'subtitlesFound': 3, 'newSubtitles': 1};
+  }
+
+  @override
+  Future<Map<String, dynamic>> matchMovieSidecars(int movieId) async {
+    matchSidecarCalls.add(movieId);
+    return {'matched': 2, 'unmatched': 1};
+  }
+
+  @override
+  Future<Map<String, dynamic>> syncMovieSubtitles(int movieId) async {
+    syncSubtitleCalls.add(movieId);
+    return {'episodesUpdated': 3};
+  }
+
+  @override
+  Future<Map<String, dynamic>> scanSeriesSubtitles(int seriesId) async {
+    scanSubtitleCalls.add(seriesId);
+    return {'subtitlesFound': 5, 'newSubtitles': 2};
+  }
+
+  @override
+  Future<Map<String, dynamic>> matchSeriesSidecars(int seriesId) async {
+    matchSidecarCalls.add(seriesId);
+    return {'matched': 2, 'unmatched': 0};
+  }
+
+  @override
+  Future<Map<String, dynamic>> syncSeriesSubtitles(int seriesId) async {
+    syncSubtitleCalls.add(seriesId);
+    return {'episodesUpdated': 5};
+  }
 }

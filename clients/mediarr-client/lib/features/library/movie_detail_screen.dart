@@ -21,6 +21,7 @@ import 'subtitle_search_sheet.dart';
 import 'release_picker_screen.dart';
 import '../../shared/widgets/delete_choice_dialog.dart';
 import 'fix_match_screen.dart';
+import '../settings/subtitle_maintenance_screen.dart';
 
 class MovieDetailScreen extends ConsumerStatefulWidget {
   const MovieDetailScreen({super.key, required this.movie});
@@ -201,6 +202,19 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
   }
 
   /// Fix a wrong match: pick the right TMDB title, then reload the movie on return.
+  Future<void> _subtitlesMaintenance() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SubtitleMaintenanceScreen(
+          kind: SubtitleMaintenanceKind.movie,
+          id: _movie.id,
+          title: _movie.title,
+        ),
+      ),
+    );
+    if (mounted) unawaited(_loadSubtitles());
+  }
+
   Future<void> _fixMatch() async {
     final matched = await Navigator.of(context).push<String>(
       MaterialPageRoute(
@@ -379,6 +393,11 @@ class _MovieDetailScreenState extends ConsumerState<MovieDetailScreen> {
               label: 'Rescan files',
               icon: Icons.refresh,
               onSelected: () => unawaited(_rescan()),
+            ),
+            ManageMenuAction(
+              label: 'Subtitles…',
+              icon: Icons.subtitles_outlined,
+              onSelected: () => unawaited(_subtitlesMaintenance()),
             ),
             ManageMenuAction(
               label: 'Fix match',

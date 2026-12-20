@@ -2215,6 +2215,71 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
     return const [];
   }
 
+  // --- Subtitle maintenance (owner console #6, 2026-12-20) ---
+
+  /// Series subtitle inventory: per-episode tracks + missing languages
+  /// (`GET /api/subtitles/series/:id/variants`).
+  Future<List<SeriesSubtitleEpisode>> getSeriesSubtitleInventory(int seriesId) async {
+    final response = await _dio.get('/api/subtitles/series/$seriesId/variants');
+    if (response.statusCode == 200 && response.data != null) {
+      return parseSeriesSubtitleInventory(_unwrap(response.data));
+    }
+    return const [];
+  }
+
+  /// Remove one subtitle track (and its external file when it has one): `DELETE /api/subtitles/:id`.
+  Future<void> deleteSubtitleTrack(int id) async {
+    await _dio.delete('/api/subtitles/$id');
+  }
+
+  Future<Map<String, dynamic>> scanMovieSubtitles(int movieId) async {
+    final response = await _dio.post('/api/subtitles/movie/$movieId/scan');
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
+  Future<Map<String, dynamic>> matchMovieSidecars(int movieId) async {
+    final response = await _dio.post(
+      '/api/subtitles/movie/$movieId/match-sidecars',
+      data: {'dryRun': false},
+    );
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
+  Future<Map<String, dynamic>> syncMovieSubtitles(int movieId) async {
+    final response = await _dio.post('/api/subtitles/movie/$movieId/sync');
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
+  Future<Map<String, dynamic>> scanSeriesSubtitles(int seriesId) async {
+    final response = await _dio.post('/api/subtitles/series/$seriesId/scan');
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
+  Future<Map<String, dynamic>> matchSeriesSidecars(int seriesId) async {
+    final response = await _dio.post(
+      '/api/subtitles/series/$seriesId/match-sidecars',
+      data: {'dryRun': false},
+    );
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
+  Future<Map<String, dynamic>> syncSeriesSubtitles(int seriesId) async {
+    final response = await _dio.post('/api/subtitles/series/$seriesId/sync');
+    return response.data == null
+        ? const {}
+        : (_unwrap(response.data) as Map<String, dynamic>? ?? const {});
+  }
+
   /// Owner request 2026-11-29: the TV context menus need one call per surface to run the subtitle
   /// automation (the same run the SPA menus use). Returns the number of subtitles downloaded.
   Future<int> runSubtitleAutomation({

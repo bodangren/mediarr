@@ -6,6 +6,7 @@ class SubtitleTrack {
     required this.isForced,
     required this.isHi,
     this.filePath,
+    this.id,
   });
 
   final String source;
@@ -14,13 +15,19 @@ class SubtitleTrack {
   final bool isHi;
   final String? filePath;
 
+  /// Subtitle track id from `/api/subtitles/*\/variants`; the DELETE endpoint needs it
+  /// (owner console #6 subtitle maintenance). Null on the series inventory (no id in that payload).
+  final int? id;
+
   factory SubtitleTrack.fromJson(Map<String, dynamic> json) {
+    // The real variants payload uses `provider` and `path`; older callers send `source`/`filePath`.
     return SubtitleTrack(
-      source: json['source'] as String? ?? 'unknown',
+      source: (json['source'] as String?) ?? (json['provider'] as String?) ?? 'unknown',
       languageCode: json['languageCode'] as String?,
       isForced: json['isForced'] as bool? ?? false,
       isHi: json['isHi'] as bool? ?? false,
-      filePath: json['filePath'] as String?,
+      filePath: (json['filePath'] as String?) ?? (json['path'] as String?),
+      id: (json['id'] as num?)?.toInt(),
     );
   }
 
@@ -210,4 +217,59 @@ String _languageName(String code) {
     'rum': 'Romanian',
   };
   return map[base] ?? code.toUpperCase();
+}
+
+/// One episode's subtitle state from `GET /api/subtitles/series/:id/variants`.
+class SeriesSubtitleEpisode {
+  const SeriesSubtitleEpisode({
+    required this.episodeId,
+    required this.seasonNumber,
+    required this.episodeNumber,
+    required this.subtitleTracks,
+    required this.missingSubtitles,
+  });
+
+  final int episodeId;
+  final int seasonNumber;
+  final int episodeNumber;
+  final List<SubtitleTrack> subtitleTracks;
+  final List<MissingSubtitle> missingSubtitles;
+
+  factory SeriesSubtitleEpisode.fromJson(Map<String, dynamic> json) {
+    return SeriesSubtitleEpisode(
+      episodeId: (json['episodeId'] as num?)?.toInt() ?? 0,
+      seasonNumber: (json['seasonNumber'] as num?)?.toInt() ?? 0,
+      episodeNumber: (json['episodeNumber'] as num?)?.toInt() ?? 0,
+      subtitleTracks: (json['subtitleTracks'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(SubtitleTrack.fromJson)
+          .toList(),
+      missingSubtitles: (json['missingSubtitles'] as List<dynamic>? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map(MissingSubtitle.fromJson)
+          .toList(),
+    );
+  }
+}
+
+/// Flattens the series variants payload
+/// (`[{seriesId, seasonNumber, episodes: [...]}]`) into an ordered episode list.
+List<SeriesSubtitleEpisode> parseSeriesSubtitleInventory(dynamic data) {
+  final episodes = <SeriesSubtitleEpisode>[];
+  if (data is! List) return episodes;
+  for (final season in data) {
+    if (season is! Map<String, dynamic>) continue;
+    final raw = season['episodes'];
+    if (raw is! List) continue;
+    for (final episode in raw) {
+      if (episode is Map<String, dynamic>) {
+        episodes.add(SeriesSubtitleEpisode.fromJson(episode));
+      }
+    }
+  }
+  episodes.sort((a, b) {
+    final season = a.seasonNumber.compareTo(b.seasonNumber);
+    return season != 0 ? season : a.episodeNumber.compareTo(b.episodeNumber);
+  });
+  return episodes;
 }

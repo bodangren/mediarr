@@ -22,6 +22,7 @@ import '../playback/playback_queue.dart';
 import 'series_next_up.dart';
 import 'release_picker_screen.dart';
 import 'fix_match_screen.dart';
+import '../settings/subtitle_maintenance_screen.dart';
 import '../../shared/widgets/delete_choice_dialog.dart';
 
 class SeriesDetailScreen extends ConsumerStatefulWidget {
@@ -528,6 +529,19 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
   }
 
   /// Fix a wrong match: pick the right TVDB title, then reload the series on return.
+  Future<void> _subtitlesMaintenance() async {
+    final current = _detail ?? widget.series;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SubtitleMaintenanceScreen(
+          kind: SubtitleMaintenanceKind.series,
+          id: current.id,
+          title: current.title,
+        ),
+      ),
+    );
+  }
+
   Future<void> _fixMatch() async {
     final series = _detail ?? widget.series;
     final matched = await Navigator.of(context).push<String>(
@@ -652,6 +666,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
               label: 'Rescan series',
               icon: Icons.refresh,
               onSelected: () => unawaited(_rescanSeries()),
+            ),
+            ManageMenuAction(
+              label: 'Subtitles…',
+              icon: Icons.subtitles_outlined,
+              onSelected: () => unawaited(_subtitlesMaintenance()),
             ),
             ManageMenuAction(
               label: 'Fix match',

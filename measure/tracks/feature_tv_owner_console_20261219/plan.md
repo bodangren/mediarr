@@ -128,7 +128,7 @@ Version train continues from 1.4.17 / 175.
       share the USB volume so df is identical per root; subtitle-sync stays disabled until the
       e34783e5 subtitle-sync playback fix is loaded by the next engine restart.
 
-## Phase 6 — #6 YouTube & Music management [checkpoint: TBD]
+## Phase 6 — #6 YouTube & Music management [checkpoint: 4401e3b5]
 
 - [x] Task: YouTube management from TV: subscriptions, poll, add-by-URL, remove, queue, per-video download/retry/delete-file — df11333c
       Code df11333c (Manage pill + View→Download queue; YoutubeManageScreen: QUEUE Retry/Download now,
@@ -140,18 +140,21 @@ Version train continues from 1.4.17 / 175.
       AVAILABLE). Retry/Download now, real Add/Remove/Delete-file covered by tests only (no failed
       rows; no owner data changed). Tests: youtube_manage_test 6 + existing YouTube 14; server
       youtubeRoutes.manage 15; tsc/analyze clean.
-- [~] Task: Music management from TV: scan now, add by URL (ingest), delete track, receipts — b4635d2a
-      Code b4635d2a; 1.4.27/185 installed. TV-verified: Music screen Manage pill; Music management
-      screen (27 attempted/27 filed receipts; LIBRARY/ADD BY URL/RECEIPTS). Scan library tapped but
-      did not complete: engine in heavy passes (subtitle-sidecar-register + bilingual-subs, stalls
-      3.3–7.6 s, load ~7.5) + the scan runs backfillTrackLoudness (~1 s/track) → 3-min TV timeout.
-      PENDING: quick-scan mode (skip loudness) or background scan; TV-verify Scan library, Add by URL
-      (dialog/ingest), Delete track (Menu key → confirm); full Flutter suite (last green 756 on
-      1.4.25) before archive. Tests: music_manage_test 4 + existing music 34; analyze clean.
+- [x] Task: Music management from TV: scan now, add by URL (ingest), delete track, receipts — b4635d2a
+      (code b4635d2a; quick scan TV 65b06618 + server option/test 82350f61; engine fix 2e01193c;
+      evidence 4401e3b5.) TV-verified on 1.4.27/185 + 1.4.28/186: Music screen Manage pill; Music
+      management (27 attempted/27 filed receipts; LIBRARY/ADD BY URL/RECEIPTS); quick Scan library →
+      `Last scan: 467 files · 21 artists · 45 albums · 467 tracks` (~15-20 s; engine calm, stalls
+      ≤ 0.4 s); Add by URL dialog (`Add song from YouTube`; cancelled, nothing ingested); Music →
+      Songs (467) → remote Menu key → track menu `Play now · Play next · Go to album · Delete track`
+      → `Delete (Anesthesia) - Pulling Teeth?` Cancel focused → Cancel (track intact, count 1).
+      Not done on the TV: actual ingest / actual track delete (unit-tested). Tests: music_manage_test
+      4 + existing music 34; server MusicLibraryScan 8; analyze clean. **Full Flutter suite still
+      pending** (last green 756 on 1.4.25; run before archive).
 
 ## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: TBD]
 
-- [ ] Task: Subtitle maintenance on TV (delete/sync/scan, provider status) + backend
+- [~] Task: Subtitle maintenance on TV (delete/sync/scan, provider status) + backend
       language-profiles table/routes (`GET/POST/PUT/DELETE /api/subtitles/language-profiles`) —
       TBD
 - [ ] Task: Add-title flow: metadata search from the TV Search screen (online tab) + request

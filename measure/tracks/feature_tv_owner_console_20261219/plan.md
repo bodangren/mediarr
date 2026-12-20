@@ -130,11 +130,24 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 6 — #6 YouTube & Music management [checkpoint: TBD]
 
-- [ ] Task: YouTube management from TV: subscriptions list/add-by-URL/poll/remove, queue, per-video
-      download/retry/delete-file; entry from the YouTube screen (`Manage`); tests + build/install +
-      TV verify — TBD
-- [ ] Task: Music management from TV: scan now, add by URL (ingest), delete track, receipts; entry
-      from the Music screen; tests + build/install + TV verify — TBD
+- [x] Task: YouTube management from TV: subscriptions, poll, add-by-URL, remove, queue, per-video download/retry/delete-file — df11333c
+      Code df11333c (Manage pill + View→Download queue; YoutubeManageScreen: QUEUE Retry/Download now,
+      SOURCES Poll now/Remove/Add-by-URL, VIDEOS Mark watched/unwatched + Delete file confirm);
+      header fix 0b6ee341; backend POST /api/youtube/videos/:id/watched d9939998; build/verify evidence
+      aa29034d. 1.4.27/185 installed 08:07; TV-verified: screen (6 sources, 23 videos, queue summary),
+      Remove confirm (Cancel focused; Back cancels), Add dialog (cancelled), video menu Mark watched
+      (DB isWatched 1) → Mark unwatched (0, net zero), Delete file confirm (Cancel focused; row
+      AVAILABLE). Retry/Download now, real Add/Remove/Delete-file covered by tests only (no failed
+      rows; no owner data changed). Tests: youtube_manage_test 6 + existing YouTube 14; server
+      youtubeRoutes.manage 15; tsc/analyze clean.
+- [~] Task: Music management from TV: scan now, add by URL (ingest), delete track, receipts — b4635d2a
+      Code b4635d2a; 1.4.27/185 installed. TV-verified: Music screen Manage pill; Music management
+      screen (27 attempted/27 filed receipts; LIBRARY/ADD BY URL/RECEIPTS). Scan library tapped but
+      did not complete: engine in heavy passes (subtitle-sidecar-register + bilingual-subs, stalls
+      3.3–7.6 s, load ~7.5) + the scan runs backfillTrackLoudness (~1 s/track) → 3-min TV timeout.
+      PENDING: quick-scan mode (skip loudness) or background scan; TV-verify Scan library, Add by URL
+      (dialog/ingest), Delete track (Menu key → confirm); full Flutter suite (last green 756 on
+      1.4.25) before archive. Tests: music_manage_test 4 + existing music 34; analyze clean.
 
 ## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: TBD]
 

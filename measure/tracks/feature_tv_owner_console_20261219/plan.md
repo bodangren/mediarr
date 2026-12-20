@@ -185,6 +185,14 @@ Version train continues from 1.4.17 / 175.
 - [~] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read
       state endpoint; cutoff-unmet (real implementation + routes), tags, import-series, series
       root-folders, movie refresh, per-file delete parity — TBD
+      DONE (aaa66109): owner inbox — OwnerInboxRead table + migration 0023 (applied at the 09:46 engine
+      restart), GET /api/notifications/inbox (last 30 days of failure ActivityEvents,
+      SEARCH_EXECUTED noise excluded; {items,unreadCount}), POST :id/read (404/422), POST read-all;
+      TV NOTIFICATIONS section in Downloads & activity (1.4.31/189): 21 downloads · 9 failed
+      imports · 29 unread; Mark read -> 1 read row, 28 unread; Mark all read (28) -> 29 read,
+      unread cleared; Home restored. Tests: inboxRoutes 3; inbox_test 5 + downloads 11; analyze
+      clean. PENDING: cutoff-unmet (real implementation + routes), tags, import-series, series
+      root-folders, movie refresh, per-file delete; full suite before archive.
 
 ## Phase 8 — #7 Security audit (report only) + archive [checkpoint: TBD]
 

@@ -167,10 +167,22 @@ Version train continues from 1.4.17 / 175.
       /api/subtitles/language-profiles (422/409/404); tests 2 + existing subtitle route tests 6;
       tsc clean. TV: subtitle_maintenance_test 5 + detail tests = 45; analyze clean; **full suite
       771 passed** (09:09). Language profiles are backend-only (no TV surface yet).
-- [~] Task: Add-title flow: metadata search from the TV Search screen (online tab) + request
-      movie/series (`POST /api/media`, `POST /api/wanted`); `GET /api/discover/movies` +
-      `/api/discover/movies/search` backend parity; tests + build/install + TV verify — TBD
-- [ ] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read
+- [x] Task: Add-title flow: TV Search → Add a title (metadata search + add movie/series) + discover backend parity — f6e0a110
+      (TV f6e0a110; discover backend 680f92a7; evidence b3e2a79c.) 1.4.30/188 installed 09:26.
+      Search header 'Add a title' → AddTitleScreen (Back / Search pill / TextField autofocus;
+      results show title, year · Movie/Series, overview, Add pill). Typed 'matrix' → unified
+      metadata search (Arde Madrid, Threat Matrix, Matrix, Hala Madrid, The Matrix). Tapped Threat
+      Matrix → confirm 'Add “Threat Matrix” to the library?' Cancel focused → Cancel (Series 49
+      unchanged). The Matrix already in library (1 row). No actual Add on owner data (tests:
+      add_title_test 7: movie addMovieCalls, series addSeriesCalls, cancel, empty, error+Retry,
+      empty-term). Backend: GET /api/discover/movies/search (metadataProvider.searchMedia MOVIE) +
+      GET /api/discover/movies?mode=popular|top-rated|new-releases|upcoming (MetadataProvider.
+      getMovieList → TMDB lists; missing key 502; bad mode 422) mapped to DiscoverMovie with
+      inLibrary; discoverRoutes.test 3 + MetadataProvider.test 58; tsc clean. TV tests:
+      add_title 7 + search 11; analyze clean. **Full suite not re-run after add-title** (771 before;
+      run before archive). Not verified: an actual Add on the TV (owner data); discover routes
+      (SPA-only).
+- [~] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read
       state endpoint; cutoff-unmet (real implementation + routes), tags, import-series, series
       root-folders, movie refresh, per-file delete parity — TBD
 

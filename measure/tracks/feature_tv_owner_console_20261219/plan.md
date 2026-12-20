@@ -109,9 +109,9 @@ Version train continues from 1.4.17 / 175.
       once) with df total/free/usedPercent + exists; DB size from DATABASE_URL; backups
       count/size/dir from BackupService.list. systemStorage.test.ts 3 pass; tsc clean. Live:
       7 roots, DB 89 MB, 42 backups 3.5 GB, 97% used / 80.5 GB free.
-- [x] Task: TV System screen: storage, health, jobs with Run now, tasks history, backups
-      list/create, log viewer, version — 01dea458
-      (code fe550d3b; focus fix 31a0d244; section order 01dea458; build/verify evidence 4bbba5ee.)
+- [x] Task: TV System screen: storage, health, jobs, backups, logs, version — 01dea458
+      (storage all roots, health, jobs with Run now, tasks history, backups list/create, log viewer,
+      version; code fe550d3b; focus fix 31a0d244; section order 01dea458; evidence 4bbba5ee.)
       Reached from Settings → Manage → System. client API: getSystemPanelStatus/getSystemStorage/
       getSchedulerJobs/getTaskHistory/getBackups/createBackup/getLogFiles/getLogFileText/
       triggerSchedulerJob; SystemStatus.fromJson fixed to read the real {health, system} envelope.

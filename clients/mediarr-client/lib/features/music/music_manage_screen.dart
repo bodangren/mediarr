@@ -344,7 +344,8 @@ class _MusicManageScreenState extends ConsumerState<MusicManageScreen> {
               children: [
                 const Text(
                   'Scans /data/Music and adds any file the library does not know yet. '
-                  'Existing tracks are updated in place.',
+                  'Existing tracks are updated in place. This is a quick scan; loudness is '
+                  'measured by the scheduled pass.',
                   style: TextStyle(
                       color: MediarrColors.textSecondary, fontSize: 15),
                 ),

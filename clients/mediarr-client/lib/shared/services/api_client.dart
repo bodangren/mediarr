@@ -1033,7 +1033,9 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
   Future<MusicScanResult?> scanMusicLibrary() async {
     final response = await _dio.post(
       '/api/music/scan',
-      data: {'dryRun': false},
+      // Quick scan (owner console #6, triage 2026-12-20): skipping the loudness backfill keeps the
+      // TV scan inside its 3-minute timeout; the scheduled/SPA scans still measure loudness.
+      data: {'dryRun': false, 'skipLoudness': true},
       options: Options(
         receiveTimeout: const Duration(minutes: 3),
         sendTimeout: const Duration(seconds: 30),

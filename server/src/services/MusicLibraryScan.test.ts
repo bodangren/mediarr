@@ -39,6 +39,31 @@ describe('runMusicLibraryScan', () => {
     expect(calls[0]!.dryRun).toBe(true);
   });
 
+  it('skips the loudness backfill on a quick scan (TV scan, triage 2026-12-20)', async () => {
+    let selects = 0;
+    const drizzle = {
+      select: () => {
+        selects += 1;
+        // pruneStagedMusicTracks awaits select().from(); the loudness backfill chains
+        // .from().where().limit(). One thenable satisfies both.
+        return {
+          from: () => Object.assign(Promise.resolve([]), {
+            where: () => ({ limit: () => Promise.resolve([]) }),
+          }),
+        };
+      },
+    };
+    await runMusicLibraryScan(drizzle, {
+      scan: async () => summary,
+      skipLoudness: true,
+    });
+    expect(selects).toBe(1); // only the staged-prune query; no loudness query
+
+    selects = 0;
+    await runMusicLibraryScan(drizzle, { scan: async () => summary });
+    expect(selects).toBe(2); // prune + loudness backfill on a normal real scan
+  });
+
   it('gives the scanner a store wired to the drizzle handle', async () => {
     const calls: MusicScannerOptions[] = [];
     await runMusicLibraryScan({ marker: 'drizzle-handle' }, {

@@ -179,7 +179,7 @@ export interface ApiDependencies {
     'create' | 'list' | 'get' | 'delete' | 'restore' | 'getSchedule' | 'updateSchedule'
   > | undefined;
   libraryScanService?: Pick<LibraryScanService, 'scanAll'> | undefined;
-  metadataRefreshService?: Pick<MetadataRefreshService, 'refreshAll'> | undefined;
+  metadataRefreshService?: Pick<MetadataRefreshService, 'refreshAll' | 'refreshMovie' | 'refreshSeries'> | undefined;
   systemHealthService?: Pick<
     SystemHealthService,
     'getDiskSpace' | 'getProcessInfo' | 'checkDatabase' | 'checkRootFolders' | 'detectFFmpeg'

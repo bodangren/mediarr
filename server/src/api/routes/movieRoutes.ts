@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { sendPaginatedSuccess, sendSuccess, parsePaginationParams, paginateArray } from '../contracts';
 import { assertFound, parseIdParam, sortByField, assertNoAssociatedTorrents } from '../routeUtils';
-import { ValidationError } from '../../errors/domainErrors';
+import { NotFoundError, ValidationError } from '../../errors/domainErrors';
 import type { ApiDependencies } from '../types';
 import type { DatabaseClient } from '../../db/drizzleClient';
 import { MovieOrganizeService, DEFAULT_MEDIA_MANAGEMENT_SETTINGS } from '../../services/MovieOrganizeService';
@@ -768,6 +768,24 @@ export function registerMovieRoutes(
   });
 
   // Get root folders from existing movies
+  // Owner console #6 (2026-12-20; review #2.2): the SPA's POST /api/movies/:id/refresh (declared in
+  // movieApi) had no backend route; it now refreshes one movie through the same service refreshAll uses.
+  app.post('/api/movies/:id/refresh', async (request, reply) => {
+    if (!deps.metadataRefreshService?.refreshMovie) {
+      throw new ValidationError('Metadata refresh service is not configured');
+    }
+    const movieId = parseIdParam((request.params as { id?: string }).id ?? '', 'movie');
+    try {
+      const changed = await deps.metadataRefreshService.refreshMovie(movieId);
+      return sendSuccess(reply, { success: true, movieId, changed });
+    } catch (error) {
+      if (error instanceof Error && /not found/i.test(error.message)) {
+        throw new NotFoundError(`Movie ${movieId} not found`);
+      }
+      throw error;
+    }
+  });
+
   app.get('/api/movies/root-folders', async (_request, reply) => {
     const mediaRepo = new MediaRepository(deps.prisma as any);
     const rootFolders = await mediaRepo.getDistinctMovieRootFolders();

@@ -4,6 +4,7 @@ import type { ApiDependencies } from '../types';
 import { ExistingLibraryScanner, type ScannedFolder } from '../../services/ExistingLibraryScanner';
 import { ImportMatchService, type ScannedFolderWithMatches } from '../../services/ImportMatchService';
 import { BulkImportService } from '../../services/BulkImportService';
+import { ValidationError } from '../../errors/domainErrors';
 import type { ParsedInfo } from '../../utils/Parser';
 
 const MATCH_CONCURRENCY = 5;
@@ -242,5 +243,80 @@ export function registerImportRoutes(
     const result = await importService.executeImport(request.body.items);
 
     return sendSuccess(reply, result);
+  });
+
+  // Import-series wrappers (owner console #6, 2026-12-20; review #2.2): the SPA's routeMap declares
+  // POST /api/import/series and /api/import/series/bulk but no handler existed. The generic
+  // /api/import/execute already takes the same item shape; these accept one series item or a list
+  // and delegate to the same BulkImportService.executeImport path.
+  const importItemSchema = {
+    type: 'object' as const,
+    required: ['folderPath', 'mediaType', 'matchId', 'files', 'renameFiles', 'rootFolderPath', 'qualityProfileId'],
+    properties: {
+      folderPath: { type: 'string' },
+      mediaType: { type: 'string', enum: ['movie', 'series'] },
+      matchId: { type: 'number' },
+      files: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['path', 'size', 'extension'],
+          properties: {
+            path: { type: 'string' },
+            size: { type: 'number' },
+            extension: { type: 'string' },
+            parsedInfo: { type: 'object' },
+          },
+        },
+      },
+      renameFiles: { type: 'boolean' },
+      rootFolderPath: { type: 'string' },
+      qualityProfileId: { type: 'number' },
+    },
+  };
+
+  type ImportItemBody = {
+    folderPath: string;
+    mediaType: 'movie' | 'series';
+    matchId: number;
+    files: Array<{ path: string; size: number; extension: string; parsedInfo?: ParsedInfo }>;
+    renameFiles: boolean;
+    rootFolderPath: string;
+    qualityProfileId: number;
+  };
+
+  const assertSeriesItem = (item: ImportItemBody): void => {
+    if (item.mediaType !== 'series') {
+      throw new ValidationError("mediaType must be 'series' for the series import endpoints");
+    }
+  };
+
+  app.post('/api/import/series', { schema: { body: importItemSchema } }, async (request, reply) => {
+    if (!importService) {
+      return reply.code(500).send({ ok: false, error: 'Metadata provider not configured' });
+    }
+    const item = request.body as ImportItemBody;
+    assertSeriesItem(item);
+    return sendSuccess(reply, await importService.executeImport([item]));
+  });
+
+  app.post('/api/import/series/bulk', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['items'],
+        properties: {
+          items: { type: 'array', items: importItemSchema },
+        },
+      },
+    },
+  }, async (request, reply) => {
+    if (!importService) {
+      return reply.code(500).send({ ok: false, error: 'Metadata provider not configured' });
+    }
+    const items = ((request.body ?? {}) as { items?: ImportItemBody[] }).items ?? [];
+    if (items.length === 0) throw new ValidationError('items must not be empty');
+    for (const item of items) assertSeriesItem(item);
+    return sendSuccess(reply, await importService.executeImport(items));
   });
 }

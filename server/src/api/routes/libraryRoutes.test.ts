@@ -362,3 +362,79 @@ describe('POST /api/library/link-movie', () => {
     expect(prisma.movie.update).not.toHaveBeenCalled();
   });
 });
+
+// Owner console #6 (2026-12-20; review #2.2): DELETE /api/movies/:id/files/:fileId — per-file
+// delete by variant id (the SPA's movieApi declared it; the server had no route).
+describe('DELETE /api/movies/:id/files/:fileId', () => {
+  function prismaWithFile(overrides: { siblings?: number; found?: boolean; movieFound?: boolean } = {}) {
+    const file = path.join(movieRoot, 'Alien Earth (2025)', 'b.mkv');
+    return {
+      file,
+      prisma: {
+        movie: {
+          findUnique: vi.fn(async () => (overrides.movieFound === false ? null : { id: 7, title: 'Alien Earth' })),
+        },
+        mediaFileVariant: {
+          findUnique: vi.fn(async () =>
+            overrides.found === false
+              ? null
+              : { id: 31, movieId: 7, mediaType: 'MOVIE', path: file },
+          ),
+          count: vi.fn(async () => overrides.siblings ?? 2),
+          delete: vi.fn(async () => ({ id: 31 })),
+        },
+      },
+    };
+  }
+
+  it('deletes one duplicate file by variant id and reports it', async () => {
+    const { file, prisma } = prismaWithFile();
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, 'video');
+    const { app } = createApp({ prisma });
+
+    const response = await app.inject({ method: 'DELETE', url: '/api/movies/7/files/31' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toEqual({ deleted: true, movieId: 7, fileId: 31, path: file });
+    expect(prisma.mediaFileVariant.delete).toHaveBeenCalledWith({ where: { id: 31 } });
+    await expect(fs.stat(file)).rejects.toThrow();
+  });
+
+  it('refuses to delete the only file of the movie', async () => {
+    const { file, prisma } = prismaWithFile({ siblings: 1 });
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, 'video');
+    const { app } = createApp({ prisma });
+
+    const response = await app.inject({ method: 'DELETE', url: '/api/movies/7/files/31' });
+
+    expect(response.statusCode).toBe(422);
+    expect(response.json().error.message).toContain('only file');
+    expect(prisma.mediaFileVariant.delete).not.toHaveBeenCalled();
+    await expect(fs.stat(file)).resolves.toBeTruthy();
+  });
+
+  it('404s for an unknown file, a file of another movie and an unknown movie', async () => {
+    const { file, prisma } = prismaWithFile({ found: false });
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, 'video');
+    const { app } = createApp({ prisma });
+
+    expect((await app.inject({ method: 'DELETE', url: '/api/movies/7/files/31' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'DELETE', url: '/api/movies/7/files/abc' })).statusCode).toBe(422);
+
+    const otherPrisma = prismaWithFile();
+    otherPrisma.prisma.mediaFileVariant.findUnique.mockResolvedValue({
+      id: 31,
+      movieId: 8,
+      mediaType: 'MOVIE',
+      path: file,
+    } as never);
+    const other = createApp({ prisma: otherPrisma.prisma });
+    expect((await other.app.inject({ method: 'DELETE', url: '/api/movies/7/files/31' })).statusCode).toBe(404);
+
+    const missingMovie = createApp({ prisma: prismaWithFile({ movieFound: false }).prisma });
+    expect((await missingMovie.app.inject({ method: 'DELETE', url: '/api/movies/7/files/31' })).statusCode).toBe(404);
+  });
+});

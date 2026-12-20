@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { sendSuccess } from '../contracts';
-import { ValidationError } from '../../errors/domainErrors';
+import { NotFoundError, ValidationError } from '../../errors/domainErrors';
 import { assertFound, parseIdParam } from '../routeUtils';
 import { isPathWithinRoots } from '../utils/pathValidation';
 import { ExistingLibraryScanner } from '../../services/ExistingLibraryScanner';
@@ -261,6 +261,45 @@ export function registerLibraryRoutes(
     await fs.unlink(realPath);
     await prisma.mediaFileVariant.delete({ where: { id: variant.id } });
     return sendSuccess(reply, { deleted: true, path: candidate, variantId: variant.id });
+  });
+
+  // Per-file delete (owner console #6, 2026-12-20; review #2.2): the SPA declares
+  // DELETE /api/movies/:id/files/:fileId but the server never exposed it. Removes one video
+  // variant (e.g. a duplicate file), refusing the title's only file; the path must be inside a
+  // configured media root. The file is deleted from disk (same policy as DELETE /api/library/file).
+  app.delete('/api/movies/:id/files/:fileId', async (request, reply) => {
+    const movieId = parseIdParam((request.params as { id?: string }).id ?? '', 'movie');
+    const fileId = parseIdParam((request.params as { fileId?: string }).fileId ?? '', 'file');
+    const prisma = deps.prisma as any;
+    const movie = await prisma.movie?.findUnique?.({
+      where: { id: movieId },
+      select: { id: true, title: true },
+    });
+    assertFound(movie, `Movie ${movieId} not found`);
+    const variant = await prisma.mediaFileVariant?.findUnique?.({
+      where: { id: fileId },
+      select: { id: true, movieId: true, mediaType: true, path: true },
+    });
+    if (!variant || variant.movieId !== movieId || variant.mediaType !== 'MOVIE') {
+      throw new NotFoundError(`File ${fileId} not found for movie ${movieId}`);
+    }
+    const siblings = (await prisma.mediaFileVariant?.count?.({
+      where: { movieId, mediaType: 'MOVIE' },
+    })) ?? 0;
+    if (siblings <= 1) {
+      throw new ValidationError(
+        'Refusing to delete the only file for this movie — delete the movie instead',
+      );
+    }
+    const roots = await resolveMediaRoots(deps);
+    if (roots.all.length === 0) {
+      throw new ValidationError('No media root folders are configured');
+    }
+    const realPath = await assertRealPathInsideRoots(variant.path, roots.all, 'File');
+    const stat = await fs.stat(realPath).catch(() => null);
+    if (stat?.isFile()) await fs.unlink(realPath);
+    await prisma.mediaFileVariant.delete({ where: { id: fileId } });
+    return sendSuccess(reply, { deleted: true, movieId, fileId, path: variant.path });
   });
 
   app.post('/api/library/link-movie', {

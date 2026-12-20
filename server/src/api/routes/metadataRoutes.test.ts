@@ -20,7 +20,7 @@ describe('POST /api/metadata/refresh registered handler', () => {
     app = createApp({
       prisma: {},
       metadataRefreshService: { refreshAll },
-    } as ApiDependencies);
+    } as unknown as ApiDependencies);
   });
 
   afterEach(async () => {
@@ -46,7 +46,7 @@ describe('POST /api/metadata/refresh registered handler', () => {
   });
 
   it('returns 500 when the refresh service is not configured', async () => {
-    app = createApp({ prisma: {} } as ApiDependencies);
+    app = createApp({ prisma: {} } as unknown as ApiDependencies);
 
     const response = await app.inject({ method: 'POST', url: '/api/metadata/refresh' });
 

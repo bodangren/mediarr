@@ -368,6 +368,30 @@ export function registerSeriesRoutes(
     });
   });
 
+  app.get('/api/series/root-folders', async (_request, reply) => {
+    const mediaRepo = new MediaRepository(deps.prisma as any);
+    const rootFolders = await mediaRepo.getDistinctSeriesRootFolders();
+    return sendSuccess(reply, { rootFolders });
+  });
+
+  // Owner console #6 (2026-12-20; review #2.2): the SPA's POST /api/series/:id/refresh (declared in
+  // seriesApi) had no backend route; the movie equivalent below is added the same way.
+  app.post('/api/series/:id/refresh', async (request, reply) => {
+    if (!deps.metadataRefreshService?.refreshSeries) {
+      throw new ValidationError('Metadata refresh service is not configured');
+    }
+    const seriesId = parseIdParam((request.params as { id?: string }).id ?? '', 'series');
+    try {
+      const changed = await deps.metadataRefreshService.refreshSeries(seriesId);
+      return sendSuccess(reply, { success: true, seriesId, changed });
+    } catch (error) {
+      if (error instanceof Error && /not found/i.test(error.message)) {
+        throw new NotFoundError(`Series ${seriesId} not found`);
+      }
+      throw error;
+    }
+  });
+
   app.get('/api/episodes/missing', {
     schema: {
       querystring: {

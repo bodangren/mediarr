@@ -123,6 +123,11 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
+export interface ScanAllOptions {
+  /** Checked between items; when true the pass stops early (playback started mid-scan). */
+  shouldPause?: () => boolean | Promise<boolean>;
+}
+
 export class LibraryScanService {
   /** Rotating cursor for registerPendingSidecars so every variant is revisited in turn. */
   private sidecarCursorId: number | null = null;
@@ -139,7 +144,10 @@ export class LibraryScanService {
     return allFiles.length === 0;
   }
 
-  async scanAll(settings: { movieRootFolder: string; tvRootFolder: string }): Promise<ScanSummary> {
+  async scanAll(
+    settings: { movieRootFolder: string; tvRootFolder: string },
+    options: ScanAllOptions = {},
+  ): Promise<ScanSummary> {
     const start = Date.now();
     this.directoryCache = new Map();
     let moviesAdded = 0;
@@ -147,21 +155,43 @@ export class LibraryScanService {
     let tvEpisodesAdded = 0;
     let tvEpisodesMissing = 0;
     let subtitleFilesDetected = 0;
+    // Owner triage 2026-12-20 19:03: a 10-minute post-import scan kept stalling the event loop
+    // while the owner pressed Play; the stream and subtitle open failed. The scan now stops
+    // mid-pass as soon as a playback session is progressing (see the folder-import job).
+    const shouldPause = options.shouldPause;
+    const paused = async (): Promise<boolean> => (shouldPause ? await shouldPause() : false);
+    const partial = (): ScanSummary => ({
+      moviesAdded,
+      moviesMissing,
+      tvEpisodesAdded,
+      tvEpisodesMissing,
+      subtitleFilesDetected,
+      durationMs: Date.now() - start,
+      tvEpisodesUnregistered,
+    });
+    let tvEpisodesUnregistered = 0;
 
     if (settings.movieRootFolder) {
-      const r = await this.scanMovies(settings.movieRootFolder);
+      const r = await this.scanMovies(settings.movieRootFolder, shouldPause);
       moviesAdded += r.added;
       moviesMissing += r.missing;
       subtitleFilesDetected += r.subtitles;
+      if (await paused()) {
+        console.log('Library scan paused for an active playback session (after movies).');
+        return partial();
+      }
     }
 
-    let tvEpisodesUnregistered = 0;
     if (settings.tvRootFolder) {
-      const r = await this.scanEpisodes(settings.tvRootFolder);
+      const r = await this.scanEpisodes(settings.tvRootFolder, shouldPause);
       tvEpisodesAdded += r.added;
       tvEpisodesMissing += r.missing;
       subtitleFilesDetected += r.subtitles;
       tvEpisodesUnregistered = r.unregistered;
+      if (await paused()) {
+        console.log('Library scan paused for an active playback session (after TV).');
+        return partial();
+      }
     }
 
     console.log(
@@ -207,10 +237,14 @@ export class LibraryScanService {
     return pending;
   }
 
-  private async scanMovies(rootPath: string): Promise<{ added: number; missing: number; subtitles: number }> {
+  private async scanMovies(
+    rootPath: string,
+    shouldPause?: () => boolean | Promise<boolean>,
+  ): Promise<{ added: number; missing: number; subtitles: number }> {
     let added = 0;
     let missing = 0;
     let subtitles = 0;
+    if (shouldPause && await shouldPause()) return { added, missing, subtitles };
 
     // Find all movies in DB
     const movies: Array<{ id: number; path: string | null; title: string; year: number }> =
@@ -249,7 +283,10 @@ export class LibraryScanService {
 
     let movieIndex = 0;
     for (const movie of movies) {
-      if (++movieIndex % 50 === 0) await yieldToLoop();
+      if (++movieIndex % 50 === 0) {
+        await yieldToLoop();
+        if (shouldPause && await shouldPause()) return { added, missing, subtitles };
+      }
       if (!movie.path) continue;
       const exists = movieExistsByPath.get(movie.path) ?? await this.pathExists(movie.path);
       if (!exists) {
@@ -281,7 +318,10 @@ export class LibraryScanService {
     const dbPaths = new Set(movies.filter(m => m.path).map(m => m.path!));
     let movieDiskIndex = 0;
     for (const videoFile of videoFilesOnDisk) {
-      if (++movieDiskIndex % 100 === 0) await yieldToLoop();
+      if (++movieDiskIndex % 100 === 0) {
+        await yieldToLoop();
+        if (shouldPause && await shouldPause()) return { added, missing, subtitles };
+      }
       if (dbPaths.has(videoFile)) continue;
       // Try to match by filename
       const filename = path.basename(videoFile).toLowerCase();
@@ -301,10 +341,14 @@ export class LibraryScanService {
     return { added, missing, subtitles };
   }
 
-  private async scanEpisodes(rootPath: string): Promise<{ added: number; missing: number; subtitles: number; unregistered: number }> {
+  private async scanEpisodes(
+    rootPath: string,
+    shouldPause?: () => boolean | Promise<boolean>,
+  ): Promise<{ added: number; missing: number; subtitles: number; unregistered: number }> {
     let added = 0;
     let missing = 0;
     let subtitles = 0;
+    if (shouldPause && await shouldPause()) return { added, missing, subtitles, unregistered: 0 };
 
     const allFiles = await walkDir(rootPath);
     if (LibraryScanService.rootHasNoFiles(allFiles)) {
@@ -357,7 +401,10 @@ export class LibraryScanService {
 
     let episodeIndex = 0;
     for (const ep of episodes) {
-      if (++episodeIndex % 50 === 0) await yieldToLoop();
+      if (++episodeIndex % 50 === 0) {
+        await yieldToLoop();
+        if (shouldPause && await shouldPause()) return { added, missing, subtitles, unregistered: 0 };
+      }
       if (!ep.path) {
         const variants = variantsByEpisode.get(Number(ep.id)) ?? [];
         for (const variant of variants) {
@@ -398,7 +445,10 @@ export class LibraryScanService {
     let unregistered = 0;
     let episodeDiskIndex = 0;
     for (const videoFile of videoFilesOnDisk) {
-      if (++episodeDiskIndex % 100 === 0) await yieldToLoop();
+      if (++episodeDiskIndex % 100 === 0) {
+        await yieldToLoop();
+        if (shouldPause && await shouldPause()) return { added, missing, subtitles, unregistered };
+      }
       if (!dbEpPaths.has(videoFile)) {
         unregistered++;
       }

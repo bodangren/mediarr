@@ -1965,9 +1965,14 @@ export async function createServiceContainer(
         if (result.imported > 0 && playbackActive) {
           console.log('Post-import scan deferred: a playback session is actively progressing.');
         } else if (result.imported > 0) {
+          // Triage 2026-12-20 19:03: the 10-minute post-import scan kept stalling the event loop
+          // while the owner pressed Play (stream + subtitle open failed). Stop mid-pass when a
+          // playback session is progressing; the next folder-import pass picks the rest up.
           const scan = await libraryScanService.scanAll({
             movieRootFolder: settings.mediaManagement.movieRootFolder,
             tvRootFolder: settings.mediaManagement.tvRootFolder,
+          }, {
+            shouldPause: async () => sharedPlaybackGate !== null && await sharedPlaybackGate.isActive(),
           });
           console.log(
             `Post-import scan: ${scan.moviesAdded} movie(s), ${scan.tvEpisodesAdded} episode(s), `

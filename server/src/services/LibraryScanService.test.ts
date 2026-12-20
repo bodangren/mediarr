@@ -113,6 +113,20 @@ describe('LibraryScanService', () => {
     });
   });
 
+  describe('scanAll() — mid-pass playback pause', () => {
+    it('stops before scanning when playback is already active (shouldPause)', async () => {
+      const result = await service.scanAll(
+        { movieRootFolder: '/movies', tvRootFolder: '/tv' },
+        { shouldPause: async () => true },
+      );
+
+      expect(result.moviesAdded).toBe(0);
+      expect(result.tvEpisodesAdded).toBe(0);
+      expect(prisma.movie.findMany).not.toHaveBeenCalled();
+      expect(prisma.episode.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('scanMovies() — DB-to-disk reconciliation', () => {
     it('marks movie as missing when file is deleted', async () => {
       (vi.mocked(fs.default.readdir) as any).mockResolvedValue([({ name: 'notes.txt', isDirectory: () => false, isFile: () => true })]);

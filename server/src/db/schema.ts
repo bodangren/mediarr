@@ -1000,3 +1000,22 @@ export const importListExclusions = sqliteTable("ImportListExclusion", {
   index("ImportListExclusion_tmdbId_idx").on(table.tmdbId),
   index("ImportListExclusion_importListId_idx").on(table.importListId),
 ]);
+
+/**
+ * Subtitle language profile (owner console #6, 2026-12-20; review #18). The Movie/Series rows
+ * carried a languageProfileId column with no profile table behind it, so the SPA's
+ * /api/subtitles/language-profiles CRUD 404'd. `languages` is a JSON array of
+ * {languageCode, isForced, isHi, audioExclude, score}.
+ */
+export const subtitleLanguageProfiles = sqliteTable("SubtitleLanguageProfile", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  languages: text("languages", { mode: "json" }).notNull().$type<
+    Array<{ languageCode: string; isForced: boolean; isHi: boolean; audioExclude: boolean; score: number | null }>
+  >(),
+  cutoff: integer("cutoff"),
+  upgradeAllowed: integer("upgradeAllowed", { mode: "boolean" }).notNull().default(true),
+  added: integer("added", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(strftime('%s','now'))`),
+});

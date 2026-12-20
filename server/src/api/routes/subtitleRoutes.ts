@@ -1,7 +1,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { ValidationError, NotFoundError } from '../../errors/domainErrors';
 import type { DatabaseClient } from '../../db/drizzleClient';
 import * as schema from '../../db/schema';
@@ -1794,5 +1794,185 @@ export function registerSubtitleRoutes(
       ? await deps.settingsService.update(patch as any)
       : await deps.settingsService.get();
     return sendSuccess(reply, buildSubtitleSettingsView(deps, updated));
+  });
+
+  // --- Subtitle language profiles (owner console #6, 2026-12-20; review #18) ----------------
+  // The SPA's routeMap/components call GET/POST/PUT/DELETE /api/subtitles/language-profiles; the
+  // DB only had languageProfileId columns and no profile table. A profile is
+  // {id, name, languages:[{languageCode,isForced,isHi,audioExclude,score}], cutoff, upgradeAllowed}.
+  const languageProfileHandle = (): any => (deps.prisma as unknown as { drizzle?: any })?.drizzle;
+
+  function normalizeLanguageProfileBody(raw: unknown): {
+    name?: string;
+    languages?: Array<{
+      languageCode: string;
+      isForced: boolean;
+      isHi: boolean;
+      audioExclude: boolean;
+      score: number | null;
+    }>;
+    cutoff?: number | null;
+    upgradeAllowed?: boolean;
+  } {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    const out: {
+      name?: string;
+      languages?: Array<{
+        languageCode: string;
+        isForced: boolean;
+        isHi: boolean;
+        audioExclude: boolean;
+        score: number | null;
+      }>;
+      cutoff?: number | null;
+      upgradeAllowed?: boolean;
+    } = {};
+    if (body.name !== undefined) {
+      if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+        throw new ValidationError('name must be a non-empty string');
+      }
+      out.name = body.name.trim();
+    }
+    if (body.languages !== undefined) {
+      if (!Array.isArray(body.languages)) throw new ValidationError('languages must be an array');
+      out.languages = body.languages.map((entry, index) => {
+        if (!entry || typeof entry !== 'object') {
+          throw new ValidationError(`languages[${index}] must be an object`);
+        }
+        const item = entry as Record<string, unknown>;
+        const code = typeof item.languageCode === 'string' ? item.languageCode.trim() : '';
+        if (code.length === 0) {
+          throw new ValidationError(`languages[${index}].languageCode must be a non-empty string`);
+        }
+        const asBool = (key: string): boolean => {
+          const value = item[key];
+          if (value === undefined) return false;
+          if (typeof value !== 'boolean') throw new ValidationError(`languages[${index}].${key} must be a boolean`);
+          return value;
+        };
+        let score: number | null = null;
+        if (item.score !== undefined && item.score !== null) {
+          if (typeof item.score !== 'number' || Number.isNaN(item.score)) {
+            throw new ValidationError(`languages[${index}].score must be a number`);
+          }
+          score = item.score;
+        }
+        return {
+          languageCode: code,
+          isForced: asBool('isForced'),
+          isHi: asBool('isHi'),
+          audioExclude: asBool('audioExclude'),
+          score,
+        };
+      });
+    }
+    if (body.cutoff !== undefined) {
+      if (body.cutoff !== null && (typeof body.cutoff !== 'number' || !Number.isFinite(body.cutoff))) {
+        throw new ValidationError('cutoff must be a number or null');
+      }
+      out.cutoff = body.cutoff === null ? null : Math.trunc(body.cutoff as number);
+    }
+    if (body.upgradeAllowed !== undefined) {
+      if (typeof body.upgradeAllowed !== 'boolean') throw new ValidationError('upgradeAllowed must be a boolean');
+      out.upgradeAllowed = body.upgradeAllowed;
+    }
+    return out;
+  }
+
+  app.get('/api/subtitles/language-profiles', async (_request, reply) => {
+    const drizzle = languageProfileHandle();
+    if (!drizzle) throw new ValidationError('Database is not available');
+    const rows = await drizzle
+      .select()
+      .from(schema.subtitleLanguageProfiles)
+      .orderBy(asc(schema.subtitleLanguageProfiles.id));
+    return sendSuccess(reply, rows);
+  });
+
+  app.post('/api/subtitles/language-profiles', async (request, reply) => {
+    const drizzle = languageProfileHandle();
+    if (!drizzle) throw new ValidationError('Database is not available');
+    const parsed = normalizeLanguageProfileBody(request.body);
+    if (!parsed.name) throw new ValidationError('name is required');
+    const existing = (await drizzle
+      .select({ id: schema.subtitleLanguageProfiles.id })
+      .from(schema.subtitleLanguageProfiles)
+      .where(eq(schema.subtitleLanguageProfiles.name, parsed.name))
+      .limit(1))[0];
+    if (existing) {
+      return reply.code(409).send({
+        ok: false,
+        error: { code: 'CONFLICT', message: `A language profile named "${parsed.name}" already exists` },
+      });
+    }
+    const row = (await drizzle
+      .insert(schema.subtitleLanguageProfiles)
+      .values({
+        name: parsed.name,
+        languages: parsed.languages ?? [],
+        cutoff: parsed.cutoff ?? null,
+        upgradeAllowed: parsed.upgradeAllowed ?? true,
+      })
+      .returning())[0];
+    return reply.code(201).send({ ok: true, data: row });
+  });
+
+  app.put('/api/subtitles/language-profiles/:id', async (request, reply) => {
+    const drizzle = languageProfileHandle();
+    if (!drizzle) throw new ValidationError('Database is not available');
+    const id = parseIdParam((request.params as { id?: string }).id ?? '', 'language profile');
+    const parsed = normalizeLanguageProfileBody(request.body);
+    const existing = (await drizzle
+      .select({ id: schema.subtitleLanguageProfiles.id })
+      .from(schema.subtitleLanguageProfiles)
+      .where(eq(schema.subtitleLanguageProfiles.id, id))
+      .limit(1))[0];
+    if (!existing) throw new NotFoundError(`Language profile ${id} not found`);
+    const update: Record<string, unknown> = {};
+    if (parsed.name !== undefined) {
+      const clash = (await drizzle
+        .select({ id: schema.subtitleLanguageProfiles.id })
+        .from(schema.subtitleLanguageProfiles)
+        .where(eq(schema.subtitleLanguageProfiles.name, parsed.name))
+        .limit(1))[0];
+      if (clash && clash.id !== id) {
+        return reply.code(409).send({
+          ok: false,
+          error: { code: 'CONFLICT', message: `A language profile named "${parsed.name}" already exists` },
+        });
+      }
+      update.name = parsed.name;
+    }
+    if (parsed.languages !== undefined) update.languages = parsed.languages;
+    if (parsed.cutoff !== undefined) update.cutoff = parsed.cutoff;
+    if (parsed.upgradeAllowed !== undefined) update.upgradeAllowed = parsed.upgradeAllowed;
+    if (Object.keys(update).length > 0) {
+      await drizzle
+        .update(schema.subtitleLanguageProfiles)
+        .set(update)
+        .where(eq(schema.subtitleLanguageProfiles.id, id));
+    }
+    const row = (await drizzle
+      .select()
+      .from(schema.subtitleLanguageProfiles)
+      .where(eq(schema.subtitleLanguageProfiles.id, id))
+      .limit(1))[0];
+    return sendSuccess(reply, row);
+  });
+
+  app.delete('/api/subtitles/language-profiles/:id', async (request, reply) => {
+    const drizzle = languageProfileHandle();
+    if (!drizzle) throw new ValidationError('Database is not available');
+    const id = parseIdParam((request.params as { id?: string }).id ?? '', 'language profile');
+    const existing = (await drizzle
+      .select({ id: schema.subtitleLanguageProfiles.id })
+      .from(schema.subtitleLanguageProfiles)
+      .where(eq(schema.subtitleLanguageProfiles.id, id))
+      .limit(1))[0];
+    if (!existing) throw new NotFoundError(`Language profile ${id} not found`);
+    await drizzle
+      .delete(schema.subtitleLanguageProfiles)
+      .where(eq(schema.subtitleLanguageProfiles.id, id));
+    return sendSuccess(reply, { success: true, id });
   });
 }

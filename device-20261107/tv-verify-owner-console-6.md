@@ -1,0 +1,81 @@
+# TV verification — owner console #6 (YouTube & Music management, 1.4.27 / 185)
+
+Track: `feature_tv_owner_console_20261219`, Phase 6. Screenshots in
+[`owner-console/1.4.27/`](./owner-console/1.4.27/).
+
+## Build / deploy
+
+| What | Details |
+|---|---|
+| Backend | `POST /api/youtube/videos/:id/watched {watched:boolean}` added (review #16; `youtubeRoutes.ts`); `d9939998`. Engine restarted **08:08** (TV on Home, `playing:false` ×2; owner's YouTube paused at 08:05) → watched route live (`POST /api/youtube/videos/1/watched {}` → 422 schema = registered) and the `e34783e5` subtitle-sync playback fix loaded. `youtubeRoutes.manage.test.ts` 15 pass (watched → unwatched persisted, 422, 404; plus the stale backoff-ladder test fixed to the current transient/ladder policy); `tsc` clean. |
+| TV code | `df11333c` YouTube management; `0b6ee341` Manage pill in the header row; `b4635d2a` Music management + Delete track. **1.4.27 / 185** (`d4113b3f…`) published + installed **08:07** on the idle TV. |
+| TV after | 1.4.27/185, Home screen. |
+
+## YouTube management — verified on the TV
+
+- **YouTube screen** → **Manage** pill in the header (next to the clock; the pills row stays
+  `All videos · Play all · View`), plus **View → Download queue** now opens the same screen (it was a
+  no-op before). `owner-console/1.4.27/youtube-manage-185.png`.
+- **YouTube management** screen: `6 sources · 0 failed · 0 queued · 23 videos`.
+  - **QUEUE**: `23 available · 714 quarantined` + `Nothing to fix — no failed or pending downloads.`
+    (the live queue has no failed/pending rows; Retry / Download now are covered by
+    `youtube_manage_test`).
+  - **SOURCES**: the six real sources — RealClear Politics, SMR, Convex, Sabine, AI Coding, Theo —
+    each with **Poll now** / **Remove**; **Add subscription** opens the
+    `Add YouTube subscription` dialog (URL field; Cancel/Add; cancelled without adding anything)
+    — `youtube-add-dialog-185.png`.
+  - **Remove** → `Remove RealClear Politics?` dialog, **Cancel focused**; Back cancels, no source
+    removed — `youtube-remove-confirm-185.png`.
+  - **VIDEOS**: the 23 downloaded videos; selecting one opens the context menu (Mark watched /
+    Delete file).
+    - **Mark watched** → new `POST /api/youtube/videos/1162/watched {watched:true}` → DB
+      `isWatched=1, watchedAt=1797725509`; the row reloads and the menu now reads **Mark unwatched**;
+      selecting it → DB `isWatched=0, watchedAt=null` (net zero, owner state restored).
+    - **Delete file** → `Delete the downloaded file?` dialog with **Cancel focused**
+      (`youtube-delete-confirm-185.png`); Back cancels; the row stays `AVAILABLE` with its file path
+      (no deletion). The actual delete is covered by the route tests/SPA; not performed on real data.
+- Not verified on the real TV (unit-tested): Retry / Download now (no failed or pending rows exist),
+  an actual Add (no source added), an actual Remove, an actual Delete file.
+
+## Music management — partially verified on the TV
+
+- **Music screen** → **Manage** pill in the header → **Music management**
+  (`owner-console/1.4.27/music-manage-185.png`): `27 attempted · 27 filed · 0 review · 0 failed`;
+  **LIBRARY** (`Scan library`), **ADD BY URL** (`Add by URL`), **RECEIPTS** with the real FILED rows
+  (e.g. `album-request:iron-maiden-self-titled-original-master`, 12-03 19:26).
+- **Scan library**: tapped at 08:16:30; the request did **not** complete. The engine was inside
+  heavy passes (`subtitle-sidecar-register` + `bilingual-subs`, event-loop stalls **3.3–7.6 s**,
+  load ~7.5) and the non-dry scan also runs `backfillTrackLoudness` (~1 s per track); the TV's 3-min
+  receive timeout hit and the screen stayed on `Scan library` (no `Last scan`, no completed scan log).
+  The scan runs server-side only when this endpoint is called; the engine log shows no `Music scan`
+  completion at 08:20.
+- Not verified on the TV (unit-tested): **Add by URL** dialog/ingest (the dialog pattern is the one
+  verified with YouTube's Add dialog; no song was ingested), **Delete track** (track menu via the
+  remote's Menu key → Cancel-focused confirm; no track was deleted).
+
+## Tests / quality gates
+
+- Server: `youtubeRoutes.manage.test.ts` 15 pass; `tsc --noEmit` clean.
+- TV: `youtube_manage_test` 6, `music_manage_test` 4, existing YouTube tests (14) and music tests
+  (34) pass; `flutter analyze --no-pub` clean. **Full Flutter suite not re-run this round** (the
+  owner was watching on the TV; the full suite was last green at 756 on 1.4.25) — run it before the
+  next archive.
+- `getYoutubeQueueVideos` / `getYoutubeSubscriptions` / `getMusicReceipts` parse live payloads as
+  seen in the TV dumps.
+
+## Findings / follow-ups
+
+1. **Music "Scan library" is heavy on the TV**: the scan includes `backfillTrackLoudness` and runs
+   under the request; with the engine's heavy passes it exceeded the 3-minute receive timeout while
+   the engine kept stalling (stalls 4.5–7.6 s). Next: give the TV scan a quick mode (skip the
+   loudness backfill; leave that to the scheduled scan), or make the route return immediately and
+   run the scan as a scheduler job; then re-verify on the TV.
+2. **Heavy passes still collide with the owner's usage**: `subtitle-sidecar-register` and
+   `bilingual-subs` ran together 08:16–08:21 and produced 3.3–7.6 s event-loop stalls (load 7.5).
+   `bilingual-subs` is not on the heavy gate and only checks playback at start; the mid-pass pause
+   exists only for `subtitle-sync`. Next: route `bilingual-subs` through `scheduleHeavy` and give
+   `subtitle-sidecar-register` the same mid-pass `shouldPause` as `subtitle-sync`.
+3. The owner's YouTube archive is small: 23 available, 714 quarantined (retention). The manage
+   screen shows the live queue summary; retention remains SPA-only (out of this task's scope).
+4. `subtitle-sync` stays disabled until the owner wants it back (the playback fix is now loaded and
+   the task defers/pauses during playback; it can be re-enabled from the SPA).

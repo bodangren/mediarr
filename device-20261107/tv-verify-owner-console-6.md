@@ -168,3 +168,27 @@ Screenshots in `owner-console/1.4.30/`. 1.4.30/188 installed 09:26 (idle; `playi
   pass; `analyze` clean. **Full suite (771) not re-run after this change — run before archive.**
 - Open: an actual Add on the TV (not done on owner data); the discover routes are SPA-only and were
   not exercised on the TV (no TV surface calls them).
+
+## Phase 7 — owner inbox on the TV (1.4.31 / 189) — activity/notification centre
+
+Screenshots in `owner-console/1.4.31/`. Engine restarted 09:46 (TV Home, idle) → applied migration
+`0023_owner_inbox_read` (`Applying 1 pending migration(s)` → `Database schema at 0023_owner_inbox_read
+(0 pending)`); `GET /api/notifications/inbox?limit=3` → 29 items, unreadCount 29 (IMPORT_FAILED:
+`No match found for ETRG.mp4`, The Expanse S03E13…). 1.4.31/189 installed 09:48.
+
+- **Settings → Downloads & activity** now opens with a **NOTIFICATIONS** section: header summary
+  `21 downloads · 9 failed imports · 29 unread`; `Mark all read (29)` pill; rows
+  `Import failed · 3d ago · No match found for ETRG.mp4 · Mark read`
+  (`inbox-189.png`).
+- Tapped **Mark read** on the first row → `OwnerInboxRead` rows 0 → 1; header `28 unread`; the row's
+  `Mark read` disappeared; `Mark all read (28)`.
+- Tapped **Mark all read (28)** → `OwnerInboxRead` rows 29; header `21 downloads · 9 failed imports`
+  (no unread); `Mark all read` pill gone; the 29 read rows remain with check icons
+  (`inbox-read-all-189.png`).
+- Returned to the app Home screen; 1.4.31/189; `playing:false`.
+- Backend: derived inbox (last 30 days of failure ActivityEvents, SEARCH_EXECUTED noise excluded;
+  `{items, unreadCount}`; `POST :id/read` 404/422; `POST read-all {marked,unreadCount}`;
+  `inboxRoutes.test.ts` 3 pass). TV: `inbox_test` 5 + `downloads_activity_screen_test` 11 pass;
+  `analyze` clean.
+- Open for task 3: the parity routes (cutoff-unmet real implementation, tags, import-series, series
+  root-folders, movie refresh, per-file delete); full suite re-run before archive.

@@ -40,6 +40,7 @@ import { registerCalendarRoutes } from './routes/calendarRoutes';
 import { registerDashboardRoutes } from './routes/dashboardRoutes';
 import { registerStatsRoutes } from './routes/statsRoutes';
 import { registerSubtitleRoutes } from './routes/subtitleRoutes';
+import { registerDiscoverRoutes } from './routes/discoverRoutes';
 import { registerSystemRoutes } from './routes/systemRoutes';
 import { registerTorrentRoutes } from './routes/torrentRoutes';
 import { registerUpdatesRoutes } from './routes/updatesRoutes';
@@ -190,6 +191,8 @@ export function createApiServer(
     registerIndexerRoutes(app, dependencies);
     registerSubtitleRoutes(app, dependencies);
   }
+
+  registerDiscoverRoutes(app, dependencies);
 
   registerOperationsRoutes(app, dependencies);
   registerProxySettingsRoutes(app, dependencies);

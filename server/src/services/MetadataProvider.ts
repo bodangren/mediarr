@@ -353,6 +353,34 @@ export class MetadataProvider {
     }));
   }
 
+  /**
+   * TMDB discover list (owner console #6, 2026-12-20; review #13/#14): the SPA's Discover page
+   * calls GET /api/discover/movies?mode=popular|top-rated|new-releases|upcoming and had no backend
+   * route. Returns the raw TMDB movie objects; the route maps them to the DiscoverMovie shape.
+   */
+  async getMovieList(
+    mode: 'popular' | 'top-rated' | 'new-releases' | 'upcoming',
+  ): Promise<Array<Record<string, any>>> {
+    const settings = await this.settingsService.get();
+    const apiKey = settings.apiKeys.tmdbApiKey;
+    if (!apiKey) {
+      throw new Error('TMDB API Key is missing. Please configure it in settings.');
+    }
+    const paths: Record<string, string> = {
+      popular: '/movie/popular',
+      'top-rated': '/movie/top_rated',
+      'new-releases': '/movie/now_playing',
+      upcoming: '/movie/upcoming',
+    };
+    const request = buildTMDBRequest(this.movieBaseUrl, paths[mode]!, apiKey, ['page=1']);
+    const response = await this.httpClient.get(request.url, { headers: request.headers });
+    if (!response.ok) {
+      throw new Error(`Failed to load discover movies: ${response.status} ${response.body}`);
+    }
+    const payload = JSON.parse(response.body);
+    return Array.isArray(payload.results) ? payload.results : [];
+  }
+
   private async getMovieDetails(tmdbId: number, fetchFn?: any): Promise<MovieDetails> {
     const settings = await this.settingsService.get();
     const apiKey = settings.apiKeys.tmdbApiKey;

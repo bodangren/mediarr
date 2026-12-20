@@ -192,3 +192,38 @@ Screenshots in `owner-console/1.4.31/`. Engine restarted 09:46 (TV Home, idle) �
   `analyze` clean.
 - Open for task 3: the parity routes (cutoff-unmet real implementation, tags, import-series, series
   root-folders, movie refresh, per-file delete); full suite re-run before archive.
+
+## Phase 7 — parity routes (backend) + final suite
+
+Backend-only; no TV change and no APK for this part. Engine restarted 10:08 (TV Home, idle) →
+applied migration `0024_tags` → `Database schema at 0024_tags (0 pending)`.
+
+- `GET /api/series/root-folders` (`caf65bfd`): live → `{"rootFolders":["/data"]}` (mirrors
+  `/api/movies/root-folders`: top-level root of the stored Series.path).
+- `POST /api/movies/:id/refresh` + `POST /api/series/:id/refresh` (`caf65bfd`): one title through
+  `MetadataRefreshService.refreshMovie/refreshSeries` → `{success, id, changed}`; 404 not found,
+  422 bad id.
+- `DELETE /api/movies/:id/files/:fileId` (`caf65bfd`): per-file delete by MediaFileVariant id;
+  refuses the only file; path must resolve inside a media root; unlinks the file + deletes the
+  variant.
+- `POST /api/import/series` + `/api/import/series/bulk` (`caf65bfd`): same item shape as
+  `/api/import/execute`; mediaType must be 'series'; non-empty; delegates to
+  `BulkImportService.executeImport`.
+- **Cutoff-unmet** (`dee254d7`): real comparison (`services/CutoffUnmet.ts`): `profile.cutoff` is
+  an index into `items`; a file is cutoff-unmet when its parsed resolution is strictly below the
+  cutoff item's resolution; unknown quality is NOT flagged; the best (highest-resolution) variant
+  counts. Live: `GET /api/movies/cutoff-unmet` → 0 rows, `GET /api/episodes/cutoff-unmet` → 0 rows
+  (the owner's movies are all on the 'Any' profile — cutoff SDTV 480; 720p/1080p files are met and
+  the empty-quality legacy rows are not flagged). `WantedService.getCutoffUnmetEpisodes` now does
+  the same real comparison instead of aliasing the missing list.
+- **Tags** (`7c5c0451`): `Tag` + `TagAssignment` tables, migration 0024; GET/POST/PUT/DELETE
+  `/api/tags`, `GET /api/tags/:id/details`, `PUT /api/tags/:id/assignments`; live `GET /api/tags`
+  → `[]`; assignments replace only the provided target type; `applicationIds` and
+  `details.applications` stay empty (no Applications table exists in this codebase).
+- Tests: parityRoutes 7, libraryRoutes +3 (per-file delete), cutoffUnmet 2, tagRoutes 3,
+  metadataRoutes 3; `tsc` clean.
+- **Full Flutter suite: 783 passed** (10:14; 771 on 1.4.29 + add_title 7 + inbox 5); `analyze`
+  clean. TV on Home, 1.4.31/189, idle.
+- Audit (#7) unchanged: `53227e9e`; findings NOT acted on (no auth/bind/redaction changes to old
+  routes, server default `deleteData=true` untouched, `.env` untouched). The new routes follow the
+  same LAN-trust model the audit describes; they add no auth.

@@ -530,8 +530,11 @@ export function registerMusicRoutes(app: FastifyInstance, deps: ApiDependencies)
 
   /** Scan /data/Music (or MUSIC_DIR): dry-run by default, idempotent by file path. */
   app.post('/api/music/scan', async (request, reply) => {
-    const body = (request.body ?? {}) as { dryRun?: boolean };
-    const summary = await runMusicLibraryScan(drizzle, { dryRun: body.dryRun !== false });
+    const body = (request.body ?? {}) as { dryRun?: boolean; skipLoudness?: boolean };
+    const summary = await runMusicLibraryScan(drizzle, {
+      dryRun: body.dryRun !== false,
+      skipLoudness: body.skipLoudness === true,
+    });
     return sendSuccess(reply, summary);
   });
 }

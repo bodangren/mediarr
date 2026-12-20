@@ -940,7 +940,10 @@ export async function createServiceContainer(
       // Guard the cycle: two overlapping runs were observed on 2026-11-07 and
       // each re-walked the library, doubling CPU and stalling requests.
       let bilingualCycleRunning = false;
-      scheduler.schedule('bilingual-subs', '15 */2 * * *', async () => {
+      // 2026-12-20 triage: bilingual-subs (bilingual merge/translation) was a plain schedule, so it
+      // ran beside subtitle-sidecar-register at 08:15 and the pair produced 3.3-7.6 s event-loop
+      // stalls for minutes. Route it through the shared heavy gate like the other heavy passes.
+      scheduleHeavy(scheduler, heavyJobGate, 'bilingual-subs', '15 */2 * * *', async () => {
         // Owner 2026-12-19: heavy passes must stand down while the owner is watching — this job
         // was missing the playback deferral the other heavy jobs already have.
         if (await deferHeavyJobDuringPlayback(prisma, 'bilingual-subs', playbackSessionRegistry)) return;
@@ -1061,6 +1064,9 @@ export async function createServiceContainer(
       // 18:00 scan. retryOnIdle re-runs it the moment the gate frees; it still never overlaps a
       // heavy job, which is what the gate exists to prevent.
       scheduleHeavy(scheduler, heavyJobGate, 'subtitle-sidecar-register', '3,13,23,33,43,53 * * * *', async () => {
+        // 2026-12-20 triage: this sweep (up to 5000 variants) had no playback deferral at all and
+        // ran through 08:16-08:22 while the TV logged 30 s queue timeouts. Stand down like the rest.
+        if (await deferHeavyJobDuringPlayback(prisma, 'subtitle-sidecar-register', playbackSessionRegistry)) return;
         if (sidecarRegisterRunning) return;
         sidecarRegisterRunning = true;
         try {

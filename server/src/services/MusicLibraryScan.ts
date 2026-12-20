@@ -141,6 +141,10 @@ export async function pruneStagedMusicTracks(drizzle: any): Promise<number> {
 export interface RunMusicLibraryScanOptions {
   root?: string;
   dryRun?: boolean;
+  /** Skip the loudness backfill (TV quick scan): it measures up to 40 tracks with ffmpeg (~1 s each)
+   *  and made the scan exceed the TV's 3-minute request timeout under load (2026-12-20 triage). The
+   *  scheduled / SPA scans keep measuring. */
+  skipLoudness?: boolean;
   /** Injectable for tests; defaults to the real scanner. */
   scan?: (options: MusicScannerOptions) => Promise<ScanSummary>;
   loudness?: LoudnessOptions;
@@ -159,9 +163,11 @@ export async function runMusicLibraryScan(
     const pruned = await pruneStagedMusicTracks(drizzle);
     if (pruned > 0) console.log(`Music scan: pruned ${pruned} staged track(s)`);
     // Level the music against the film target: bounded per scan (~1 s per track), so the first
-    // pass drains in a few cycles and every later scan only picks up new files.
-    const measured = await backfillTrackLoudness(drizzle, options.loudness);
-    if (measured > 0) console.log(`Music scan: measured loudness for ${measured} track(s)`);
+    // pass drains in a few cycles and every later scan only picks up new files. Quick scans skip it.
+    if (options.skipLoudness !== true) {
+      const measured = await backfillTrackLoudness(drizzle, options.loudness);
+      if (measured > 0) console.log(`Music scan: measured loudness for ${measured} track(s)`);
+    }
   }
   return summary;
 }

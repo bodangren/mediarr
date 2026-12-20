@@ -205,7 +205,7 @@ Version train continues from 1.4.17 / 175.
       clean. **Full Flutter suite 783 passed** (10:14; 771 + add_title 7 + inbox 5); analyze
       clean. Audit #7 unchanged (53227e9e); no findings acted on.
 
-## Phase 8 — #7 Security audit (report only) + archive [checkpoint: TBD]
+## Phase 8 — #7 Security audit (report only) + archive [checkpoint: 191c2a88]
 
 - [x] Task: Commit the read-only security audit (`device-20261107/security-audit-20261219.md`);
       verify key findings; **no code/config/DB actions on findings** — 53227e9e
@@ -213,4 +213,6 @@ Version train continues from 1.4.17 / 175.
       live-looking .env keys in git history, subtitle path traversal, unverified TV updater, SSRF /
       arg injection, unconfirmed destructive routes. Not acted on: no auth/bind/redaction changes,
       deleteData default untouched, .env untouched; the new owner-console routes add no auth.)
-- [ ] Task: Archive this track and update `measure/tracks.md` — TBD
+- [x] Task: Archive this track and update `measure/tracks.md` — 191c2a88
+      (moved to measure/archive/feature_tv_owner_console_20261219/; tracks.md line marked
+      [x] … ARCHIVED 2026-12-20; archive commit 191c2a88.)

@@ -8,6 +8,7 @@ import 'package:mediarr_client/shared/models/movie.dart';
 import 'package:mediarr_client/shared/models/youtube_video.dart';
 import 'package:mediarr_client/shared/models/music.dart';
 import 'package:mediarr_client/shared/models/search_result.dart';
+import 'package:mediarr_client/shared/models/inbox.dart';
 import 'package:mediarr_client/shared/models/wanted_item.dart';
 import 'package:mediarr_client/shared/models/tv_settings.dart';
 import 'package:mediarr_client/shared/models/series.dart';
@@ -1131,5 +1132,36 @@ class FakeMediarrApiClient extends MediarrApiClient {
       (tvdbId: tvdbId, title: title, year: year, tmdbId: tmdbId),
     );
     if (addTitleError != null) throw addTitleError!;
+  }
+
+  // --- Owner inbox (owner console #6, 2026-12-20) ---
+
+  InboxPage inboxReturn = InboxPage.empty;
+  Object? getInboxError;
+  Object? markInboxError;
+  int getInboxCalls = 0;
+  final List<int> markInboxReadCalls = [];
+  int markAllInboxReadCalls = 0;
+  final List<({int limit, bool unreadOnly})> getInboxArgs = [];
+
+  @override
+  Future<InboxPage> getInbox({int limit = 20, bool unreadOnly = false}) async {
+    getInboxCalls += 1;
+    getInboxArgs.add((limit: limit, unreadOnly: unreadOnly));
+    if (getInboxError != null) throw getInboxError!;
+    return inboxReturn;
+  }
+
+  @override
+  Future<void> markInboxRead(int id) async {
+    markInboxReadCalls.add(id);
+    if (markInboxError != null) throw markInboxError!;
+  }
+
+  @override
+  Future<int> markAllInboxRead() async {
+    markAllInboxReadCalls += 1;
+    if (markInboxError != null) throw markInboxError!;
+    return inboxReturn.unreadCount;
   }
 }

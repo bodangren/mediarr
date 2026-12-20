@@ -1019,3 +1019,16 @@ export const subtitleLanguageProfiles = sqliteTable("SubtitleLanguageProfile", {
     .notNull()
     .default(sql`(strftime('%s','now'))`),
 });
+
+/**
+ * Owner-facing inbox read state (owner console #6, 2026-12-20; review #22). The inbox is the
+ * owner's failure feed: recent failure ActivityEvents that are not the noisy SEARCH_EXECUTED rows
+ * (that table has 250k+ of those). Reading an item records its ActivityEvent id here; there is no
+ * second copy of the message, so the inbox can never drift from the activity log.
+ */
+export const ownerInboxReads = sqliteTable("OwnerInboxRead", {
+  activityEventId: integer("activityEventId").primaryKey(),
+  readAt: integer("readAt", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(strftime('%s','now'))`),
+});

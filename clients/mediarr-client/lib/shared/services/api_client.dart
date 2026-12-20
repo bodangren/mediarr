@@ -19,6 +19,7 @@ import '../models/movie.dart';
 import '../models/subtitle_coverage.dart';
 import 'subtitle_search_path.dart';
 import '../models/search_result.dart';
+import '../models/inbox.dart';
 import '../models/wanted_item.dart';
 import '../models/tv_settings.dart';
 import '../models/series.dart';
@@ -2036,6 +2037,36 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
       }
     }
     return const [];
+  }
+
+  // --- Owner inbox (owner console #6, 2026-12-20; review #22) ---
+
+  /// Recent owner-facing failure notices (IMPORT_FAILED etc.; search noise excluded) with read state.
+  Future<InboxPage> getInbox({int limit = 20, bool unreadOnly = false}) async {
+    final response = await _dio.get('/api/notifications/inbox', queryParameters: {
+      'limit': limit,
+      if (unreadOnly) 'unreadOnly': true,
+    });
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return InboxPage.fromJson(data);
+    }
+    return InboxPage.empty;
+  }
+
+  Future<void> markInboxRead(int id) async {
+    await _dio.post('/api/notifications/inbox/$id/read');
+  }
+
+  Future<int> markAllInboxRead() async {
+    final response = await _dio.post('/api/notifications/inbox/read-all');
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) {
+        return (data['marked'] as num?)?.toInt() ?? 0;
+      }
+    }
+    return 0;
   }
 
   /// Fetch activity events from the server.

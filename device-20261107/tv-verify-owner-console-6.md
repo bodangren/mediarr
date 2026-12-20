@@ -138,3 +138,33 @@ Screenshots in `owner-console/1.4.29/`. Engine restarted 08:53 (TV Home, idle) �
 `flutter test --no-pub` at 09:09 after 1.4.29/187: **771 passed** (was 756 on 1.4.25; +youtube_manage 6,
 +music_manage 4, +subtitle_maintenance 5). `flutter analyze --no-pub` clean. Server: `tsc --noEmit`
 clean; the watched, music-scan, language-profile and existing subtitle route tests pass.
+
+## Phase 7 — add-title flow (1.4.30 / 188) + discover backend
+
+Screenshots in `owner-console/1.4.30/`. 1.4.30/188 installed 09:26 (idle; `playing:false`).
+
+- Search screen header now has an **Add a title** pill (`Search` title + pill + clock gap) →
+  AddTitleScreen (`Add a title · Search movies & series, then add one to the library`; Back; Search
+  pill; TextField autofocus).
+- Typed `matrix` (adb `input text` + Enter) → unified metadata search (`GET /api/search`, movies +
+  series): results included `Arde Madrid · 2018 · Series`, `Threat Matrix · 2003 · Series`,
+  `Matrix · 1993 · Series`, `Hala Madrid · 2017 · Series`, `The Matrix · 1999 · Movie`, each with an
+  **Add** pill (`add-title-search-188.png`).
+- Tapped `Threat Matrix` → confirm **`Add “Threat Matrix” to the library?`** — `Adds the series as
+  monitored and fetches its episode list in the background. Releases are searched when indexers are
+  configured.` with **Cancel focused** (`add-title-confirm-188.png`); Cancel → Series count unchanged
+  (49); nothing added.
+- `The Matrix` is already in the owner's library (Movie tmdbId 603, 1 row) and is the last visible
+  result; not added. An actual Add was not performed on the owner's library (covered by
+  `add_title_test`: `addMovieCalls` / `addSeriesCalls`).
+- Returned to the app Home screen; 1.4.30/188; `playing:false`.
+- Backend (`680f92a7`): `GET /api/discover/movies/search?query=` (metadataProvider.searchMedia,
+  mediaType MOVIE) and `GET /api/discover/movies?mode=popular|top-rated|new-releases|upcoming`
+  (new `MetadataProvider.getMovieList` → TMDB `/movie/popular|top_rated|now_playing|upcoming`;
+  missing key → 502 PROVIDER_UNAVAILABLE; bad mode → 422), both mapped to the SPA's DiscoverMovie
+  shape with `inLibrary` from the Movie table; `discoverRoutes.test.ts` 3 pass;
+  `MetadataProvider.test.ts` 58 pass; `tsc` clean; registered in `createApiServer`.
+- TV: `add_title_test` 7 pass; `search_screen` / `search_recents` / `search_keyboard_toggle` 11
+  pass; `analyze` clean. **Full suite (771) not re-run after this change — run before archive.**
+- Open: an actual Add on the TV (not done on owner data); the discover routes are SPA-only and were
+  not exercised on the TV (no TV surface calls them).

@@ -137,3 +137,126 @@ class MusicAlbumDetail {
             .toList(),
       );
 }
+
+/// Result of `POST /api/music/scan` (owner console #6, 2026-12-20).
+class MusicScanResult {
+  const MusicScanResult({
+    required this.scanned,
+    required this.artists,
+    required this.albums,
+    required this.tracks,
+    this.unreadable = 0,
+  });
+
+  final int scanned;
+  final int artists;
+  final int albums;
+  final int tracks;
+  final int unreadable;
+
+  factory MusicScanResult.fromJson(Map<String, dynamic> json) {
+    final rawUnreadable = json['unreadable'];
+    return MusicScanResult(
+      scanned: (json['scanned'] as num?)?.toInt() ?? 0,
+      artists: (json['artists'] as num?)?.toInt() ?? 0,
+      albums: (json['albums'] as num?)?.toInt() ?? 0,
+      tracks: (json['tracks'] as num?)?.toInt() ?? 0,
+      unreadable: rawUnreadable is List ? rawUnreadable.length : 0,
+    );
+  }
+}
+
+/// One ingest receipt row (`GET /api/music/receipts`).
+class MusicReceipt {
+  const MusicReceipt({
+    required this.at,
+    required this.videoId,
+    required this.status,
+    this.reason,
+    this.path,
+  });
+
+  final String at;
+  final String videoId;
+  final String status;
+  final String? reason;
+  final String? path;
+
+  factory MusicReceipt.fromJson(Map<String, dynamic> json) {
+    return MusicReceipt(
+      at: json['at'] as String? ?? '',
+      videoId: json['videoId'] as String? ?? '',
+      status: json['status'] as String? ?? 'UNKNOWN',
+      reason: json['reason'] as String?,
+      path: json['path'] as String?,
+    );
+  }
+}
+
+/// `GET /api/music/receipts` payload: recent receipts + the aggregated summary.
+class MusicReceiptsPage {
+  const MusicReceiptsPage({
+    required this.receipts,
+    this.attempted = 0,
+    this.filed = 0,
+    this.review = 0,
+    this.failed = 0,
+    this.skipped = 0,
+  });
+
+  final List<MusicReceipt> receipts;
+  final int attempted;
+  final int filed;
+  final int review;
+  final int failed;
+  final int skipped;
+
+  factory MusicReceiptsPage.fromJson(Map<String, dynamic> json) {
+    final receipts = <MusicReceipt>[];
+    final raw = json['receipts'];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map<String, dynamic>) receipts.add(MusicReceipt.fromJson(item));
+      }
+    }
+    final summary = json['summary'];
+    int asInt(String key) => summary is Map ? (summary[key] as num?)?.toInt() ?? 0 : 0;
+    return MusicReceiptsPage(
+      receipts: receipts,
+      attempted: asInt('attempted'),
+      filed: asInt('filed'),
+      review: asInt('review'),
+      failed: asInt('failed'),
+      skipped: asInt('skipped'),
+    );
+  }
+}
+
+/// Outcome of `POST /api/music/ingest` (one YouTube video ingested as audio).
+class MusicIngestOutcome {
+  const MusicIngestOutcome({
+    required this.videoId,
+    required this.ok,
+    this.skipped,
+    this.reason,
+    this.status,
+  });
+
+  final String videoId;
+  final bool ok;
+  final String? skipped;
+  final String? reason;
+  final String? status;
+
+  factory MusicIngestOutcome.fromJson(Map<String, dynamic> json) {
+    final receipt = json['receipt'];
+    return MusicIngestOutcome(
+      videoId: json['videoId'] as String? ?? '',
+      ok: json['ok'] as bool? ?? false,
+      skipped: json['skipped'] as String?,
+      reason: (json['error'] as String?) ??
+          (receipt is Map ? receipt['reason'] as String? : null),
+      status: receipt is Map ? receipt['status'] as String? : null,
+    );
+  }
+}

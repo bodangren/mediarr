@@ -994,4 +994,42 @@ class FakeMediarrApiClient extends MediarrApiClient {
     youtubeWatchedCalls.add((id: id, watched: watched));
     return watched;
   }
+
+  // --- Music management (owner console #6, 2026-12-20) ---
+
+  MusicReceiptsPage? musicReceiptsReturn;
+  MusicScanResult? musicScanResult;
+  MusicIngestOutcome? musicIngestOutcome;
+  Object? musicManageError;
+  Object? musicDeleteTrackError;
+  int musicScanCalls = 0;
+  final List<String> musicIngestCalls = [];
+  final List<int> musicDeleteTrackCalls = [];
+
+  @override
+  Future<MusicScanResult?> scanMusicLibrary() async {
+    musicScanCalls += 1;
+    if (musicManageError != null) throw musicManageError!;
+    return musicScanResult;
+  }
+
+  @override
+  Future<MusicIngestOutcome?> ingestMusicUrl(String url) async {
+    musicIngestCalls.add(url);
+    if (musicManageError != null) throw musicManageError!;
+    return musicIngestOutcome ??
+        MusicIngestOutcome(videoId: 'vid-1', ok: true, status: 'FILED');
+  }
+
+  @override
+  Future<MusicReceiptsPage?> getMusicReceipts({int limit = 30}) async {
+    if (musicManageError != null) throw musicManageError!;
+    return musicReceiptsReturn;
+  }
+
+  @override
+  Future<void> deleteMusicTrack(int id) async {
+    musicDeleteTrackCalls.add(id);
+    if (musicDeleteTrackError != null) throw musicDeleteTrackError!;
+  }
 }

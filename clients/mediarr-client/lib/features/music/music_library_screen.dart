@@ -7,6 +7,8 @@ import '../../core/widgets/netflix_scaffold.dart';
 import '../../core/widgets/tv_context_menu.dart';
 import '../../shared/models/music.dart';
 import '../../shared/services/api_client.dart';
+import '../../shared/widgets/confirm_dialog.dart';
+import 'music_manage_screen.dart';
 import 'music_player_service.dart';
 import 'music_resume_store.dart';
 
@@ -251,6 +253,36 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
         );
   }
 
+  /// Open the music management screen (owner console #6): scan, add-by-URL, receipts.
+  Future<void> _openManage() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const MusicManageScreen()),
+    );
+    if (mounted) _showSection(_section);
+  }
+
+  Future<void> _deleteTrack(MusicTrack track) async {
+    final confirmed = await showTvConfirmDialog(
+      context,
+      title: 'Delete ${track.title}?',
+      message: 'The audio file and its library record are deleted and cannot be recovered.',
+      confirmLabel: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(apiClientProvider.notifier).deleteMusicTrack(track.id);
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(SnackBar(content: Text('Deleted track: ${track.title}')));
+      _showSection(_section);
+    } catch (error) {
+      if (!mounted) return;
+      messenger.clearSnackBars();
+      messenger.showSnackBar(SnackBar(content: Text('Could not delete the track: $error')));
+    }
+  }
+
   void _openAlbumMenu(MusicAlbum album) {
     showTvContextMenu(context, title: album.title, actions: [
       TvContextAction(
@@ -284,6 +316,14 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
               title: 'Album',
             ),
           )),
+      TvContextAction(
+        label: 'Delete track',
+        onSelected: () {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(_deleteTrack(track));
+          });
+        },
+      ),
     ]);
   }
 
@@ -427,8 +467,36 @@ class _MusicLibraryScreenState extends ConsumerState<MusicLibraryScreen> {
                   const Text('Music',
                       style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 16),
-                  Text(_headerCountLabel,
-                      style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16)),
+                  Expanded(
+                    child: Text(
+                      _headerCountLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 16),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Music management (owner console #6): scan, add-by-URL, ingest receipts.
+                  // Header row with the 120 px trailing gap clears the shell's top-right clock.
+                  FocusableAction(
+                    variant: FocusableActionVariant.button,
+                    borderRadius: 8,
+                    onSelect: _openManage,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111827),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF262635)),
+                      ),
+                      child: const Row(children: [
+                        Icon(Icons.settings, color: Colors.white, size: 20),
+                        SizedBox(width: 6),
+                        Text('Manage', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 120),
                 ],
               ),
             ),

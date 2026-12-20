@@ -1026,6 +1026,58 @@ class MediarrApiClient extends StateNotifier<ApiClientState> {
     );
   }
 
+  // --- Music management (owner console #6, 2026-12-20) ---
+
+  /// Scan the music library for real (`dryRun: false`). The engine walks MUSIC_DIR and upserts
+  /// artists/albums/tracks by path; a big library takes a while.
+  Future<MusicScanResult?> scanMusicLibrary() async {
+    final response = await _dio.post(
+      '/api/music/scan',
+      data: {'dryRun': false},
+      options: Options(
+        receiveTimeout: const Duration(minutes: 3),
+        sendTimeout: const Duration(seconds: 30),
+      ),
+    );
+    if (response.statusCode == 200) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return MusicScanResult.fromJson(data);
+    }
+    return null;
+  }
+
+  /// Ingest one YouTube video as m4a + beets tag (blocking: yt-dlp + beets run inside the request).
+  Future<MusicIngestOutcome?> ingestMusicUrl(String url) async {
+    final response = await _dio.post(
+      '/api/music/ingest',
+      data: {'url': url},
+      options: Options(
+        receiveTimeout: const Duration(minutes: 4),
+        sendTimeout: const Duration(seconds: 30),
+      ),
+    );
+    if (response.statusCode == 200) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return MusicIngestOutcome.fromJson(data);
+    }
+    return null;
+  }
+
+  /// Recent ingest receipts + summary ("why did this song not appear?").
+  Future<MusicReceiptsPage?> getMusicReceipts({int limit = 30}) async {
+    final response = await _dio.get('/api/music/receipts', queryParameters: {'limit': limit});
+    if (response.statusCode == 200 && response.data != null) {
+      final data = _unwrap(response.data);
+      if (data is Map<String, dynamic>) return MusicReceiptsPage.fromJson(data);
+    }
+    return null;
+  }
+
+  /// Delete a track's audio file and its library row (the server refuses paths outside MUSIC_DIR).
+  Future<void> deleteMusicTrack(int id) async {
+    await _dio.delete('/api/music/tracks/$id');
+  }
+
   String musicArtworkUrl(int albumId) => '${_dio.options.baseUrl}/api/music/albums/$albumId/artwork';
 
   /// Marks every downloaded episode of a series watched/unwatched (TV series context menu).

@@ -154,10 +154,19 @@ Version train continues from 1.4.17 / 175.
 
 ## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: TBD]
 
-- [~] Task: Subtitle maintenance on TV (delete/sync/scan, provider status) + backend
-      language-profiles table/routes (`GET/POST/PUT/DELETE /api/subtitles/language-profiles`) —
-      TBD
-- [ ] Task: Add-title flow: metadata search from the TV Search screen (online tab) + request
+- [x] Task: Subtitle maintenance on TV (delete/scan/match-sidecars/sync, provider status) + language profiles backend — af1d661d
+      (TV af1d661d; backend table + routes 002f4add; migration 0022 applied at the 08:53 engine
+      restart; evidence 423e10ac.) 1.4.29/187 installed 08:53. Movie/Series detail Manage → Subtitles…:
+      PROVIDERS 1 of 4 configured (OpenSubtitles/ASSRT/SubDL no key, Embedded configured; redacted),
+      ACTIONS Scan for subtitles / Match sidecars / Sync subtitles, FOUND SUBTITLES; Scan →
+      'Scan finished: 1 subtitle(s), 0 new'; Delete → 'Delete subtitle?' Cancel-focused confirm →
+      Back cancels (3 tracks intact); series A Knight of the Seven Kingdoms · 15 episode(s).
+      Match sidecars/Sync not run on real data; series missing list not scrolled into view.
+      Backend: SubtitleLanguageProfile table + migration 0022; GET/POST/PUT/DELETE
+      /api/subtitles/language-profiles (422/409/404); tests 2 + existing subtitle route tests 6;
+      tsc clean. TV: subtitle_maintenance_test 5 + detail tests = 45; analyze clean. Language
+      profiles are backend-only (no TV surface yet).
+- [~] Task: Add-title flow: metadata search from the TV Search screen (online tab) + request
       movie/series (`POST /api/media`, `POST /api/wanted`); `GET /api/discover/movies` +
       `/api/discover/movies/search` backend parity; tests + build/install + TV verify — TBD
 - [ ] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read

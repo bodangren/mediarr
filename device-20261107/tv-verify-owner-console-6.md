@@ -98,3 +98,37 @@ Installed 08:31 on the idle TV (`playing:false` ×2). Screenshots in `owner-cons
   changed). TV returned to the app Home screen; 1.4.28/186.
 - Backend: `skipLoudness` option + test (`MusicLibraryScan.test.ts` 8 pass); engine fix `2e01193c`
   (bilingual-subs on the heavy gate, sidecar-register playback deferral, music scan quick mode).
+
+## Phase 7 — subtitle maintenance (1.4.29 / 187) + language profiles
+
+Screenshots in `owner-console/1.4.29/`. Engine restarted 08:53 (TV Home, idle) → applied migration
+`0022_subtitle_language_profiles` (`Applying 1 pending migration(s)` → `Database schema at
+0022_subtitle_language_profiles (0 pending)`); `GET /api/subtitles/language-profiles` returns
+`{"ok":true,"data":[]}`. 1.4.29/187 installed 08:53.
+
+- **Movie → Manage → Subtitles…** (12 Angry Men): `Subtitles · 12 Angry Men · 2 file(s)`;
+  **PROVIDERS** `1 of 4 provider(s) configured` — OpenSubtitles / ASSRT / SubDL `no key`, Embedded
+  `configured` (redacted from `/api/settings/subtitles`; never the keys); **ACTIONS** `Scan for
+  subtitles`, `Match sidecars`, `Sync subtitles`; **FOUND SUBTITLES** `12 Angry Men (1957).mkv` and
+  `www.UIndex.org…mkv` with `English · embedded`, `English · HI · embedded` (×2) and **Delete** on
+  each (`subtitle-maint-movie-187.png`).
+  - **Scan for subtitles** → `Scan finished: 1 subtitle(s), 0 new` (POST
+    `/api/subtitles/movie/1/scan`; also shown as `Last scan`).
+  - **Delete** → `Delete subtitle?` — `“English” (embedded) — the subtitle track is removed from
+    the library; this cannot be undone.` with **Cancel focused** (`subtitle-maint-delete-confirm-187.png`);
+    Back cancels; `VariantSubtitleTrack` count for variant 76 unchanged (3) — no deletion.
+  - **Match sidecars** and **Sync subtitles** not run on real data (unit-tested); no sidecar copies
+    or sync writes were made on the TV.
+- **Series → Manage → Subtitles…** (A Knight of the Seven Kingdoms):
+  `Subtitles · A Knight of the Seven Kingdoms · 15 episode(s)`, same PROVIDERS/ACTIONS
+  (`subtitle-maint-series-187.png`); the per-episode summary/missing list is below the actions and
+  was not scrolled into view during verification (unit-tested).
+- TV returned to the app Home screen; 1.4.29/187; `playing:false`.
+- **Backend**: table `SubtitleLanguageProfile` (id, name unique, languages JSON, cutoff,
+  upgradeAllowed, added), migration `0022` (`af1d661d`), routes `GET/POST/PUT/DELETE
+  /api/subtitles/language-profiles` (`002f4add`; 422 validation, 409 duplicate name, 404 unknown
+  ids, 201 create, languages round-trip); `subtitleLanguageProfiles.test.ts` 2 pass; existing
+  subtitle route tests 6 pass; `tsc` clean. The TV does not expose language profiles yet
+  (backend-only per the plan task).
+- **TV tests**: `subtitle_maintenance_test` 5 + `movie_detail_screen_test` +
+  `series_detail_screen_test` = 45 pass; `analyze` clean.

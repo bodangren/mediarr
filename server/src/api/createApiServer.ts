@@ -42,6 +42,7 @@ import { registerStatsRoutes } from './routes/statsRoutes';
 import { registerSubtitleRoutes } from './routes/subtitleRoutes';
 import { registerDiscoverRoutes } from './routes/discoverRoutes';
 import { registerInboxRoutes } from './routes/inboxRoutes';
+import { registerCutoffUnmetRoutes } from './routes/cutoffUnmetRoutes';
 import { registerSystemRoutes } from './routes/systemRoutes';
 import { registerTorrentRoutes } from './routes/torrentRoutes';
 import { registerUpdatesRoutes } from './routes/updatesRoutes';
@@ -195,6 +196,7 @@ export function createApiServer(
 
   registerDiscoverRoutes(app, dependencies);
   registerInboxRoutes(app, dependencies);
+  registerCutoffUnmetRoutes(app, dependencies);
 
   registerOperationsRoutes(app, dependencies);
   registerProxySettingsRoutes(app, dependencies);

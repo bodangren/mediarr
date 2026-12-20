@@ -169,6 +169,13 @@
       "when": 1797727200000,
       "tag": "0023_owner_inbox_read",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797732000000,
+      "tag": "0024_tags",
+      "breakpoints": true
     }
   ]
 }

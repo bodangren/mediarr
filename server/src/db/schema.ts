@@ -1032,3 +1032,25 @@ export const ownerInboxReads = sqliteTable("OwnerInboxRead", {
     .notNull()
     .default(sql`(strftime('%s','now'))`),
 });
+
+/**
+ * Tags for indexers / download clients / (future) applications (owner console #6, 2026-12-20;
+ * review #2.2). The SPA's tagsApi calls GET/POST/PUT/DELETE /api/tags, /api/tags/:id/details and
+ * PUT /api/tags/:id/assignments; there was no Tag storage or route at all.
+ */
+export const tags = sqliteTable("Tag", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  label: text("label").notNull(),
+  color: text("color").notNull().default("#808080"),
+}, (table) => [
+  uniqueIndex("Tag_label_key").on(table.label),
+]);
+
+export const tagAssignments = sqliteTable("TagAssignment", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  tagId: integer("tagId").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  targetType: text("targetType", { enum: ["indexer", "application", "downloadClient"] as const }).notNull(),
+  targetId: integer("targetId").notNull(),
+}, (table) => [
+  uniqueIndex("TagAssignment_tag_target_key").on(table.tagId, table.targetType, table.targetId),
+]);

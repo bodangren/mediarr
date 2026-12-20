@@ -79,3 +79,22 @@ Track: `feature_tv_owner_console_20261219`, Phase 6. Screenshots in
    screen shows the live queue summary; retention remains SPA-only (out of this task's scope).
 4. `subtitle-sync` stays disabled until the owner wants it back (the playback fix is now loaded and
    the task defers/pauses during playback; it can be re-enabled from the SPA).
+
+## 1.4.28 / 186 — quick music scan (same day, 08:31) — Phase 6 closed
+
+Installed 08:31 on the idle TV (`playing:false` ×2). Screenshots in `owner-console/1.4.28/`.
+
+- **Scan library** now posts `{dryRun:false, skipLoudness:true}` (server option from `2e01193c`); the scan
+  completed in ~15–20 s: `Last scan: 467 files · 21 artists · 45 albums · 467 tracks`
+  (`music-scan-quick-186.png`). The engine stayed calm (lastLag 42 ms, stalls ≤ 0.4 s; the 08:33
+  `subtitle-sidecar-register` pass with the new playback deferral ran light).
+- **Add by URL** → `Add song from YouTube` dialog (URL field; Cancel/Ingest); cancelled, nothing
+  ingested (`music-add-dialog-186.png`).
+- Music → **Songs** (467) → first track `(Anesthesia) - Pulling Teeth` → remote **Menu** key → track
+  menu `Play now · Play next · Go to album · Delete track` → `Delete (Anesthesia) - Pulling Teeth?`
+  with **Cancel focused** (`music-delete-confirm-186.png`); Cancel → the track is still in the
+  library (`MusicTrack` count 1); no deletion.
+- Not done on the TV: an actual Add ingest and an actual track delete (unit-tested; no owner music
+  changed). TV returned to the app Home screen; 1.4.28/186.
+- Backend: `skipLoudness` option + test (`MusicLibraryScan.test.ts` 8 pass); engine fix `2e01193c`
+  (bilingual-subs on the heavy gate, sidecar-register playback deferral, music scan quick mode).

@@ -1089,4 +1089,47 @@ class FakeMediarrApiClient extends MediarrApiClient {
     syncSubtitleCalls.add(seriesId);
     return {'episodesUpdated': 5};
   }
+
+  // --- Add-title flow (owner console #6, 2026-12-20) ---
+
+  final List<({int tmdbId, String title, int year, String? overview})> addMovieCalls = [];
+  final List<({int tvdbId, String title, int year, int? tmdbId})> addSeriesCalls = [];
+  Object? addTitleError;
+
+  @override
+  Future<void> addMovie({
+    required int tmdbId,
+    required String title,
+    required int year,
+    int? qualityProfileId,
+    bool monitored = true,
+    bool searchNow = true,
+    String? overview,
+    String? posterUrl,
+    int? imdbId,
+  }) async {
+    addMovieCalls.add(
+      (tmdbId: tmdbId, title: title, year: year, overview: overview),
+    );
+    if (addTitleError != null) throw addTitleError!;
+  }
+
+  @override
+  Future<void> addSeries({
+    required int tvdbId,
+    required String title,
+    required int year,
+    int? qualityProfileId,
+    bool monitored = true,
+    bool searchNow = true,
+    String? overview,
+    String? posterUrl,
+    int? tmdbId,
+    String? imdbId,
+  }) async {
+    addSeriesCalls.add(
+      (tvdbId: tvdbId, title: title, year: year, tmdbId: tmdbId),
+    );
+    if (addTitleError != null) throw addTitleError!;
+  }
 }

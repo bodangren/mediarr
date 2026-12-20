@@ -15,6 +15,7 @@ import '../library/movie_detail_screen.dart';
 import '../library/poster_grid.dart';
 import '../library/series_detail_screen.dart';
 import 'search_keyboard.dart';
+import 'add_title_screen.dart';
 
 /// Combined movie + series + episode search backed by `GET /api/library/search`.
 ///
@@ -325,15 +326,56 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 20, 24, 0),
-              child: Text(
-                'Search',
-                style: TextStyle(
-                  color: MediarrColors.textPrimary,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+              child: Row(
+                children: [
+                  const Text(
+                    'Search',
+                    style: TextStyle(
+                      color: MediarrColors.textPrimary,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  FocusableAction(
+                    variant: FocusableActionVariant.button,
+                    borderRadius: 8,
+                    onSelect: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AddTitleScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: MediarrColors.surfaceCard,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: MediarrColors.borderSubtle),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.add,
+                              color: MediarrColors.textPrimary, size: 20),
+                          SizedBox(width: 6),
+                          Text(
+                            'Add a title',
+                            style: TextStyle(
+                              color: MediarrColors.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // Keep the pill clear of the shell's top-right clock.
+                  const SizedBox(width: 120),
+                ],
               ),
             ),
             Expanded(

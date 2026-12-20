@@ -132,3 +132,9 @@ Screenshots in `owner-console/1.4.29/`. Engine restarted 08:53 (TV Home, idle) â
   (backend-only per the plan task).
 - **TV tests**: `subtitle_maintenance_test` 5 + `movie_detail_screen_test` +
   `series_detail_screen_test` = 45 pass; `analyze` clean.
+
+## Full suite
+
+`flutter test --no-pub` at 09:09 after 1.4.29/187: **771 passed** (was 756 on 1.4.25; +youtube_manage 6,
++music_manage 4, +subtitle_maintenance 5). `flutter analyze --no-pub` clean. Server: `tsc --noEmit`
+clean; the watched, music-scan, language-profile and existing subtitle route tests pass.

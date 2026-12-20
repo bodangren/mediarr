@@ -149,8 +149,9 @@ Version train continues from 1.4.17 / 175.
       Songs (467) → remote Menu key → track menu `Play now · Play next · Go to album · Delete track`
       → `Delete (Anesthesia) - Pulling Teeth?` Cancel focused → Cancel (track intact, count 1).
       Not done on the TV: actual ingest / actual track delete (unit-tested). Tests: music_manage_test
-      4 + existing music 34; server MusicLibraryScan 8; analyze clean. **Full Flutter suite still
-      pending** (last green 756 on 1.4.25; run before archive).
+      4 + existing music 34; server MusicLibraryScan 8; analyze clean. **Full Flutter suite 771
+      passed** (09:09, after 1.4.29; includes youtube_manage 6, music_manage 4,
+      subtitle_maintenance 5).
 
 ## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: TBD]
 
@@ -164,8 +165,8 @@ Version train continues from 1.4.17 / 175.
       Match sidecars/Sync not run on real data; series missing list not scrolled into view.
       Backend: SubtitleLanguageProfile table + migration 0022; GET/POST/PUT/DELETE
       /api/subtitles/language-profiles (422/409/404); tests 2 + existing subtitle route tests 6;
-      tsc clean. TV: subtitle_maintenance_test 5 + detail tests = 45; analyze clean. Language
-      profiles are backend-only (no TV surface yet).
+      tsc clean. TV: subtitle_maintenance_test 5 + detail tests = 45; analyze clean; **full suite
+      771 passed** (09:09). Language profiles are backend-only (no TV surface yet).
 - [~] Task: Add-title flow: metadata search from the TV Search screen (online tab) + request
       movie/series (`POST /api/media`, `POST /api/wanted`); `GET /api/discover/movies` +
       `/api/discover/movies/search` backend parity; tests + build/install + TV verify — TBD

@@ -153,7 +153,7 @@ Version train continues from 1.4.17 / 175.
       passed** (09:09, after 1.4.29; includes youtube_manage 6, music_manage 4,
       subtitle_maintenance 5).
 
-## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: TBD]
+## Phase 7 — #6 Subtitle maintenance, add-title, activity/inbox, parity [checkpoint: 5ebc3042]
 
 - [x] Task: Subtitle maintenance on TV (delete/scan/match-sidecars/sync, provider status) + language profiles backend — af1d661d
       (TV af1d661d; backend table + routes 002f4add; migration 0022 applied at the 08:53 engine
@@ -182,20 +182,35 @@ Version train continues from 1.4.17 / 175.
       add_title 7 + search 11; analyze clean. **Full suite not re-run after add-title** (771 before;
       run before archive). Not verified: an actual Add on the TV (owner data); discover routes
       (SPA-only).
-- [~] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read
+- [x] Task: Activity/notification centre: TV activity & notification surface + owner inbox/read
       state endpoint; cutoff-unmet (real implementation + routes), tags, import-series, series
-      root-folders, movie refresh, per-file delete parity — TBD
-      DONE (aaa66109): owner inbox — OwnerInboxRead table + migration 0023 (applied at the 09:46 engine
-      restart), GET /api/notifications/inbox (last 30 days of failure ActivityEvents,
-      SEARCH_EXECUTED noise excluded; {items,unreadCount}), POST :id/read (404/422), POST read-all;
-      TV NOTIFICATIONS section in Downloads & activity (1.4.31/189): 21 downloads · 9 failed
-      imports · 29 unread; Mark read -> 1 read row, 28 unread; Mark all read (28) -> 29 read,
-      unread cleared; Home restored. Tests: inboxRoutes 3; inbox_test 5 + downloads 11; analyze
-      clean. PENDING: cutoff-unmet (real implementation + routes), tags, import-series, series
-      root-folders, movie refresh, per-file delete; full suite before archive.
+      root-folders, movie refresh, per-file delete parity — 7c5c0451
+      (inbox a97064e1; parity routes caf65bfd; cutoff-unmet dee254d7; tags 7c5c0451; evidence
+      5ebc3042.)
+      Owner inbox: OwnerInboxRead table + migration 0023; GET /api/notifications/inbox (last 30
+      days of failure ActivityEvents, SEARCH_EXECUTED noise excluded), POST :id/read, POST
+      read-all; TV NOTIFICATIONS section in Downloads & activity (1.4.31/189): 21 downloads · 9
+      failed imports · 29 unread; Mark read → 1 read row, 28 unread; Mark all read (28) → 29 read,
+      unread cleared; Home restored. Tests inboxRoutes 3, inbox_test 5, downloads 11.
+      Parity routes (backend, no TV change; engine restarted 10:08, migration 0024_tags applied):
+      GET /api/series/root-folders (live ['/data']); POST /api/movies|series/:id/refresh; DELETE
+      /api/movies/:id/files/:fileId (by variant id; refuses the only file; allowlisted root);
+      POST /api/import/series + /bulk (same shape as /api/import/execute, mediaType 'series');
+      GET /api/movies/cutoff-unmet + /api/episodes/cutoff-unmet (real resolution-vs-cutoff-item
+      comparison in services/CutoffUnmet.ts; unknown quality not flagged; WantedService alias
+      replaced); GET/POST/PUT/DELETE /api/tags + /:id/details + PUT /:id/assignments (Tag +
+      TagAssignment tables; migration 0024; applications stay empty — no Applications table).
+      Live: /api/tags [], cutoff-unmet 0 rows (Any profile cutoff SDTV 480), inbox unread 0.
+      Tests: parityRoutes 7, libraryRoutes +3, cutoffUnmet 2, tagRoutes 3, metadataRoutes 3; tsc
+      clean. **Full Flutter suite 783 passed** (10:14; 771 + add_title 7 + inbox 5); analyze
+      clean. Audit #7 unchanged (53227e9e); no findings acted on.
 
 ## Phase 8 — #7 Security audit (report only) + archive [checkpoint: TBD]
 
-- [ ] Task: Commit the read-only security audit (`device-20261107/security-audit-20261219.md`);
-      verify key findings; **no code/config/DB actions on findings** — TBD
+- [x] Task: Commit the read-only security audit (`device-20261107/security-audit-20261219.md`);
+      verify key findings; **no code/config/DB actions on findings** — 53227e9e
+      (498-line report; 3 Critical delete/write/read chains, no auth/Host check, plaintext secrets,
+      live-looking .env keys in git history, subtitle path traversal, unverified TV updater, SSRF /
+      arg injection, unconfirmed destructive routes. Not acted on: no auth/bind/redaction changes,
+      deleteData default untouched, .env untouched; the new owner-console routes add no auth.)
 - [ ] Task: Archive this track and update `measure/tracks.md` — TBD

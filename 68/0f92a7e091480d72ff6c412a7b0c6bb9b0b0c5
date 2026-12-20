@@ -1,0 +1,1 @@
+Owner console #6 backend: GET /api/discover/movies + /api/discover/movies/search parity; MetadataProvider.getMovieList.

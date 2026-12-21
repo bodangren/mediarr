@@ -1647,13 +1647,17 @@ export async function createServiceContainer(
         );
       });
 
-      scheduler.schedule('youtube-poll', '20 * * * *', async () => {
+      // Triage 2026-12-21 21:27: the poll's work stalled the event loop 2.3 s during playback
+      // and the TV's playback-progress POST timed out. Run it on the heavy gate and stand down
+      // while a playback session is progressing (retry when the gate frees).
+      scheduleHeavy(scheduler, heavyJobGate, 'youtube-poll', '20 * * * *', async () => {
+        if (await deferHeavyJobDuringPlayback(prisma, 'youtube-poll', playbackSessionRegistry)) return;
         const receipt = await pollAllSubscriptions(prisma.drizzle, { configDir });
         console.log(
           `YouTube poll: ${receipt.subscriptions} subscriptions, queued ${receipt.queued}, `
           + `failures ${receipt.failures}`,
         );
-      });
+      }, { retryOnIdle: true });
 
       scheduleHeavy(scheduler, heavyJobGate, 'youtube-download', '*/20 * * * *', async () => {
         if (await deferHeavyJobDuringPlayback(prisma, 'youtube-download', playbackSessionRegistry)) return;

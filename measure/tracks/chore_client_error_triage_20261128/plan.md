@@ -4,7 +4,7 @@ Spec: `spec.md`.
 
 ## Phase 1 — Keep the high-water mark honest [checkpoint: TBD]
 
-- [~] Task: Keep the triage loop's bookkeeping under Measure. Advance
+- [x] Task: Keep the triage loop's bookkeeping under Measure. Advance — 912259ee
       `device-20261107/client-errors-seen.txt` to the newest triaged `receivedAt` whenever the log
       grows, record each new fingerprint's disposition in the plan, and route any P0/P1 fix to the
       track that owns it.

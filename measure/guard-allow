@@ -1,0 +1,6 @@
+# Folders that count as Measure work for measure-guard (measure/guard-allow).
+# device-20261107/ holds the client-error triage loop's high-water mark and its
+# evidence; the loop's ledger lives in
+# measure/tracks/chore_client_error_triage_20261128/plan.md, so mark-file writes
+# stay allowed while the track has no task in progress.
+device-20261107/

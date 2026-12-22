@@ -29,3 +29,12 @@ mark write under an unrelated feature track or re-marking the human-gated percep
   track that owns it.
 - The scheduled triage turn can advance the mark under this track's in-progress task without a
   Measure deviation.
+
+## Hand-off (2026-12-22)
+
+The DSH goal for the TV owner console (#1–6 + #7 read-only audit) completed on 2026-12-22, so a
+`[~]` task could no longer stay open under a complete goal (measure-guard's goal/track check).
+The bookkeeping task is closed (`[x]`, `912259ee` — the commit that gave the loop its tracked
+home); the ledger rows continue in this plan, and `measure/guard-allow` lists
+`device-20261107/` so the mark-file writes stay allowed while no task is in progress. The
+retire task stays open: when the scheduled triage loop is retired, close and archive this track.

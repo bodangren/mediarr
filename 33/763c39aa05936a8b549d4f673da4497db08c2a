@@ -1,0 +1,1 @@
+Triage 2026-12-23 06:33: 18 smoke playback-frames + 1 http (GET /api/music/artists :: Connection failed). P2 transient TV-side connection failure during playback; no code change; Music error state lacks Retry (noted). Mark -> 2026-12-22T22:46:40.735Z.

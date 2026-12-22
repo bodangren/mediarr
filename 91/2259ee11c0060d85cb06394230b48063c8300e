@@ -1,0 +1,3 @@
+Task: Keep the triage loop's bookkeeping under Measure.
+
+Established the tracked home for the 30-minute client-error triage loop (2026-11-28): the high-water mark device-20261107/client-errors-seen.txt, the fingerprint ledger in measure/tracks/chore_client_error_triage_20261128/plan.md, and routing of P0/P1 fixes to the track that owns them. Closed 2026-12-22 once the DSH goal (TV owner console #1-6 + #7 read-only audit) completed: the ledger rows continue in this track, mark-file writes stay allowed through measure/guard-allow (device-20261107/), and the retire task stays open until the scheduled triage loop is retired.

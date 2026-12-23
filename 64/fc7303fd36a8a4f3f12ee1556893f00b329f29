@@ -1,0 +1,1 @@
+Triage 2026-12-24 05:55: 27 smoke playback-frames + 1 http (GET /api/youtube/latest :: Software caused connection abort from newPodcastsProvider during playback; playback-profile stalls 0.9–1.9 s). P2 transient, no code change. Mark -> 2026-12-23T22:31:37.544Z.
